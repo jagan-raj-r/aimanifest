@@ -1,0 +1,94 @@
+"""Runs the detectors over a folder and merges duplicates."""
+from pathlib import Path
+
+from ..detectors import python, text
+from .files import find_files, is_weight_file, read_text
+from .model import Component, Evidence, ScanResult, WeightFile
+from .notebook import read_notebook
+
+# the sentence-transformers library accepts its own models without the organisation
+SHORT_NAME_ORG = "sentence-transformers/"
+
+
+def _merge_unknown(components: dict):
+    """Fold an unfamiliar name into the same name where another line showed who serves it."""
+    for key in [k for k in components if k[0] == "unknown"]:
+        known = next((c for k, c in components.items() if k[0] != "unknown" and k[1] == key[1]), None)
+        if known:
+            seen = {(e.file, e.cell, e.line) for e in known.evidence}
+            known.evidence += [e for e in components.pop(key).evidence if (e.file, e.cell, e.line) not in seen]
+
+
+def _merge_short_names(components: dict):
+    for key, full in list(components.items()):
+        provider, model_id = key
+        if provider == "hf-style" and model_id.startswith(SHORT_NAME_ORG):
+            short = components.pop((provider, model_id.removeprefix(SHORT_NAME_ORG)), None)
+            if short:
+                full.evidence += short.evidence
+
+
+def scan(root: Path, include_tests: bool = False) -> ScanResult:
+    components: dict[tuple, Component] = {}
+    weights, unresolved, skipped = [], [], []
+    sources, trees = [], {}
+    modules = python.Modules()
+    count = 0
+
+    def add(provider, model_id, evidence):
+        key = (provider, model_id.lower())
+        components.setdefault(key, Component(model_id, provider)).evidence.append(evidence)
+
+    def failed(name, error):
+        reason = str(error) if type(error) is ValueError else type(error).__name__
+        skipped.append(f"{name}: {reason}")
+
+    errors = (OSError, SyntaxError, ValueError, RecursionError, AttributeError)
+
+    # first pass: parse Python so that constants can be followed across files
+    for path, relative in find_files(root, include_tests):
+        name = relative.as_posix()
+        if is_weight_file(path):
+            weights.append(WeightFile(name, path.stat().st_size))
+            continue
+        count += 1
+        sources.append((path, name))
+        if path.suffix.lower() == ".py":
+            try:
+                trees[name] = python.parse(read_text(path))
+                modules.add(name, trees[name])
+            except errors as error:
+                failed(name, error)
+
+    # second pass: find models
+    for path, name in sources:
+        suffix = path.suffix.lower()
+        try:
+            if suffix == ".py":
+                if name not in trees:
+                    continue
+                hits, runtime = python.scan_tree(trees[name], modules, name)
+                for h in hits:
+                    add(h.provider, h.id, Evidence(name, h.line, h.rule, defined=h.defined))
+                unresolved += [Evidence(name, line, "python.runtime-name") for line in runtime]
+            elif suffix == ".ipynb":
+                hits, runtime, broken = python.scan_notebook(read_notebook(path), modules, name)
+                for cell, h in hits:
+                    add(h.provider, h.id, Evidence(name, h.line, h.rule, cell, h.defined))
+                unresolved += [Evidence(name, line, "python.runtime-name", cell) for cell, line in runtime]
+                if broken:
+                    skipped.append(f"{name}: {broken} cell(s) could not be parsed")
+            else:
+                source = read_text(path)
+                found = text.scan_shell(source, path.name) if suffix == ".sh" else text.scan_yaml(source)
+                for line, provider, model_id, rule in found:
+                    add(provider, model_id, Evidence(name, line, rule))
+        except errors as error:
+            failed(name, error)
+
+    _merge_unknown(components)
+    _merge_short_names(components)
+    ordered = sorted(components.values(), key=lambda c: (c.id.lower(), c.provider))
+    for component in ordered:
+        component.evidence.sort(key=lambda e: (e.file, e.cell or 0, e.line))
+    return ScanResult(ordered, weights, unresolved, skipped, count)

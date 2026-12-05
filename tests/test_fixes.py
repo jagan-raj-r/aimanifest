@@ -1,0 +1,96 @@
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from aimanifest.core import notebook
+from aimanifest.core.scanner import scan
+from aimanifest.output import terminal
+
+
+def write(root, name, text):
+    path = Path(root) / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+class NotebookReaderTest(unittest.TestCase):
+    def check(self, document, indent=None):
+        text = notebook.strip_outputs(io.StringIO(json.dumps(document, indent=indent)))
+        return json.loads(text)
+
+    def test_outputs_are_dropped_and_code_kept(self):
+        tricky = 'print("outputs": [1], "{[\\")'
+        document = {"cells": [{"cell_type": "code", "source": [tricky, "outputs"],
+                               "outputs": [{"data": {"x": 'a]}"\\' * 50}}]},
+                              {"cell_type": "markdown", "attachments": {"a.png": {"b": "}"}}, "source": "t"}],
+                    "metadata": {"outputs": None}}
+        for indent in (None, 1):
+            result = self.check(document, indent)
+            self.assertEqual(result["cells"][0]["source"], [tricky, "outputs"])
+            self.assertEqual(result["cells"][0]["outputs"], [])
+            self.assertEqual(result["cells"][1]["attachments"], {})
+
+    def test_values_split_across_chunks(self):
+        original, notebook.CHUNK = notebook.CHUNK, 3
+        self.addCleanup(setattr, notebook, "CHUNK", original)
+        document = {"cells": [{"cell_type": "code", "outputs": ["a\\\"b" * 9], "source": "x = '\\n'"}]}
+        self.assertEqual(self.check(document)["cells"][0]["source"], "x = '\\n'")
+
+    def test_large_output_does_not_hide_the_code(self):
+        with tempfile.TemporaryDirectory() as root:
+            write(root, "big.ipynb", json.dumps({"cells": [{
+                "cell_type": "code", "source": 'MODEL_ID = "gemini-2.5-flash"',
+                "outputs": [{"data": "A" * (8 * 1024 * 1024)}]}]}))
+            result = scan(Path(root))
+            self.assertEqual([c.id for c in result.components], ["gemini-2.5-flash"])
+            self.assertEqual(result.skipped, [])
+
+    def test_unreadable_files_are_named(self):
+        with tempfile.TemporaryDirectory() as root:
+            write(root, "broken.ipynb", '{"cells": [')
+            self.assertIn("broken.ipynb", terminal.render(scan(Path(root))))
+
+
+class ContextTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+
+    def models(self):
+        return [(c.provider, c.id) for c in scan(self.root).components]
+
+    def test_unfamiliar_names_need_a_clear_setting(self):
+        write(self.root, "a.py", '''
+MODEL_ID = "models/genie-4"
+client.generate(model="lyria-3.5")
+role = "genie-9"
+model = "linear"
+model_name = "my-model-2"
+llm_model = "studio-default"
+model_id = "autogen-studio-default"
+tokenizer = "fast-bpe-2"
+settings = {"model": "thing-7"}
+''')
+        self.assertEqual(self.models(), [("google", "genie-4"), ("unknown", "lyria-3.5")])
+
+    def test_comments_are_not_scanned(self):
+        write(self.root, "a.py", 'MODEL_ID = "gpt-4o"  # @param ["gpt-4.1", "gpt-5"]\n')
+        self.assertEqual(self.models(), [("openai", "gpt-4o")])
+
+    def test_lists_urls_and_shell_defaults(self):
+        write(self.root, "a.py", '''
+models_to_eval = ["gemini-3-pro-preview", "not a model"]
+URL = "https://generativelanguage.googleapis.com/v1beta/models/imagen-9.0-x:predict"
+''')
+        write(self.root, "b.sh", 'echo "MODEL: ${MODEL:=gemini-2.5-flash-latest}"\necho "--model gpt-4o"\n')
+        write(self.root, "c.ipynb", json.dumps({"cells": [{"cell_type": "code", "source":
+            "%%bash\ncurl https://generativelanguage.googleapis.com/v1/models/veo-9.0:run"}]}))
+        self.assertEqual([i for _, i in self.models()],
+                         ["gemini-2.5-flash-latest", "gemini-3-pro-preview", "imagen-9.0-x", "veo-9.0"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,430 @@
+"""Finds models in Python source and notebooks. Code is parsed, never imported or run.
+
+Precision first: a string is reported only when the surrounding code shows it is used as a model.
+"""
+import ast
+import json
+import re
+import warnings
+from dataclasses import dataclass
+
+from .names import API_URL, CLEAR_KEY, HOSTED_ONLY_KEYS, classify, hosted_provider, is_model_key, unfamiliar
+from .text import scan_shell
+
+# calls whose first argument names a model
+LOADERS = {"from_pretrained", "SentenceTransformer", "CrossEncoder"}
+DOWNLOADERS = {"snapshot_download", "hf_hub_download"}
+NOT_MODEL_REPOS = {"dataset", "space"}
+# notebook cells whose body is a shell script
+SHELL_CELL_MAGICS = {"%%bash", "%%sh", "%%shell", "%%script"}
+# notebook cell magics whose body is still Python
+PYTHON_CELL_MAGICS = {"%%time", "%%timeit", "%%capture", "%%prun"}
+
+
+@dataclass(frozen=True)
+class Hit:
+    line: int
+    provider: str
+    id: str
+    rule: str
+    defined: str | None = None  # where a variable got the value, when not on the same line
+
+
+def _name_of(node) -> str:
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        return node.attr
+    if isinstance(node, ast.Subscript):
+        return _text(node.slice) or ""
+    return ""
+
+
+def _text(node) -> str | None:
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    return None
+
+
+def _literals(node):
+    """String constants a value expression can evaluate to."""
+    if _text(node) is not None:
+        yield node
+    elif isinstance(node, (ast.List, ast.Tuple, ast.Set)):
+        for item in node.elts:
+            yield from _literals(item)
+    elif isinstance(node, ast.BoolOp):
+        for item in node.values:
+            yield from _literals(item)
+    elif isinstance(node, ast.IfExp):
+        yield from _literals(node.body)
+        yield from _literals(node.orelse)
+    elif isinstance(node, ast.Call):
+        func = _name_of(node.func)
+        if func in {"field", "Field"}:
+            for kw in node.keywords:
+                if kw.arg == "default":
+                    yield from _literals(kw.value)
+            if func == "Field" and node.args:
+                yield from _literals(node.args[0])
+        elif func in {"getenv", "get"} and len(node.args) == 2:
+            yield from _literals(node.args[1])
+
+
+def _is_fixed(node) -> bool:
+    """True when the code alone decides the value: a string, or a choice between strings."""
+    if _text(node) is not None:
+        return True
+    if isinstance(node, ast.IfExp):
+        return _is_fixed(node.body) and _is_fixed(node.orelse)
+    if isinstance(node, ast.BoolOp):
+        return all(_is_fixed(v) for v in node.values)
+    return False
+
+
+class _Binding:
+    """What the code assigns to one variable."""
+
+    def __init__(self):
+        self.values = []      # (string, line, file or None for the current file)
+        self.runtime = False  # it can also hold a value that is not written in the code
+
+    def add(self, value):
+        if isinstance(value, ast.Constant) and value.value is None:
+            return  # an empty placeholder
+        if value is not None:
+            self.values += [(x.value, x.lineno, None) for x in _literals(value)]
+        if value is None or not _is_fixed(value):
+            self.runtime = True
+
+
+_FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
+_SCOPES = (*_FUNCTIONS, ast.ClassDef, ast.Lambda)
+
+
+def _walk_scope(nodes):
+    """All nodes belonging to one scope, without entering nested functions or classes."""
+    pending = list(nodes)
+    while pending:
+        node = pending.pop()
+        yield node
+        if not isinstance(node, _SCOPES):
+            pending.extend(ast.iter_child_nodes(node))
+
+
+def _bindings(body, arguments=None):
+    """Map each variable assigned in a scope to its _Binding."""
+    found = {}
+
+    def bind(name, value):
+        found.setdefault(name, _Binding()).add(value)
+
+    if arguments is not None:
+        positional = arguments.posonlyargs + arguments.args
+        defaults = [None] * (len(positional) - len(arguments.defaults)) + list(arguments.defaults)
+        every = list(zip(positional, defaults)) + list(zip(arguments.kwonlyargs, arguments.kw_defaults))
+        every += [(a, None) for a in (arguments.vararg, arguments.kwarg) if a is not None]
+        for arg, default in every:
+            bind(arg.arg, None)  # the caller can pass anything
+            if default is not None:
+                bind(arg.arg, default)
+    explicit = set()  # ids of Name nodes already handled
+    for node in _walk_scope(body):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    explicit.add(id(target))
+                    bind(target.id, node.value)
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            explicit.add(id(node.target))
+            if node.value is not None:
+                bind(node.target.id, node.value)
+    for node in _walk_scope(body):
+        # loops, unpacking, += and the like
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store) and id(node) not in explicit:
+            bind(node.id, None)
+    return found
+
+
+def _attribute_bindings(cls: ast.ClassDef):
+    """What `self.x` can hold: class fields plus assignments to self.x in the class's methods."""
+    found = _bindings(cls.body)
+    for method in (n for n in cls.body if isinstance(n, _FUNCTIONS)):
+        for node in _walk_scope(method.body):
+            if not isinstance(node, (ast.Assign, ast.AnnAssign)) or node.value is None:
+                continue
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
+                if (isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name)
+                        and target.value.id == "self"):
+                    found.setdefault(target.attr, _Binding()).add(node.value)
+    return found
+
+
+class Modules:
+    """Constants defined at the top level of the project's own modules, for following imports."""
+
+    def __init__(self):
+        self.constants = {}  # module parts -> (file, {name: _Binding})
+
+    def add(self, relative: str, tree: ast.Module):
+        parts = tuple(relative.removesuffix(".py").split("/"))
+        if parts[-1] == "__init__":
+            parts = parts[:-1]
+        fixed = {name: b for name, b in _bindings(tree.body).items() if b.values and not b.runtime}
+        if parts and fixed:
+            self.constants[parts] = (relative, fixed)
+
+    def find(self, current: str, module: str, level: int):
+        """Return (file, constants) for an import, only when exactly one module matches."""
+        wanted = tuple(module.split(".")) if module else ()
+        here = tuple(current.split("/")[:-1])
+        if level:
+            if level - 1 > len(here):
+                return None
+            return self.constants.get(here[:len(here) - (level - 1)] + wanted)
+        if not wanted:
+            return None
+        if here + wanted in self.constants:  # a sibling module
+            return self.constants[here + wanted]
+        matches = [v for k, v in self.constants.items() if k[-len(wanted):] == wanted]
+        return matches[0] if len(matches) == 1 else None
+
+
+class _Visitor(ast.NodeVisitor):
+    def __init__(self, modules, relative):
+        self.modules = modules
+        self.relative = relative
+        self.found = {}          # (line, provider, id) -> Hit
+        self.unresolved = set()  # lines
+        self.functions = []
+        self.scopes = []         # variable bindings, outermost first
+        self.attributes = []     # self.x bindings of the enclosing classes
+        self.imported = {}       # local module alias -> (file, constants)
+
+    def accept(self, value, line, rule, loader=False, defined=None, hosted_only=False, clear=False):
+        result = classify(value, loader) or (unfamiliar(value) if clear else None)
+        if result is None or (hosted_only and hosted_provider(result[1]) is None):
+            return False
+        key = (line, *result)
+        if key not in self.found or (defined and not self.found[key].defined):
+            self.found[key] = Hit(line, *result, rule, defined)
+        return True
+
+    def take(self, node, rule, loader=False, hosted_only=False, clear=False):
+        for literal in _literals(node):
+            self.accept(literal.value, literal.lineno, rule, loader, hosted_only=hosted_only, clear=clear)
+
+    def lookup(self, node):
+        if isinstance(node, ast.Name):
+            return next((s[node.id] for s in reversed(self.scopes) if node.id in s), None)
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+            if node.value.id == "self" and self.attributes:
+                return self.attributes[-1].get(node.attr)
+            if node.value.id in self.imported:
+                file, constants = self.imported[node.value.id]
+                return _from_file(constants.get(node.attr), file)
+        return None
+
+    def follow(self, binding, line, rule, loader):
+        """Report what a variable holds at the line that uses it."""
+        hits = [self.accept(value, line, rule, loader, f"{file or self.relative}:{at}")
+                for value, at, file in binding.values]
+        return any(hits)
+
+    def load(self, node, rule):
+        """Handle the argument that names the model in a loader call."""
+        binding = self.lookup(node)
+        if binding is not None:
+            if not self.follow(binding, node.lineno, f"{rule}.variable", True) or binding.runtime:
+                self.unresolved.add(node.lineno)
+            return
+        self.take(node, rule, loader=True)
+        if not _is_fixed(node):
+            self.unresolved.add(node.lineno)
+
+    def visit_Expr(self, node):
+        if _text(node.value) is None:  # a bare string is a docstring or a comment
+            self.generic_visit(node)
+
+    def visit_Constant(self, node):
+        if isinstance(node.value, str):
+            for name in API_URL.findall(node.value):
+                self.found.setdefault((node.lineno, "google", name), Hit(node.lineno, "google", name, "python.api-url"))
+
+    def visit_Module(self, node):
+        self.scopes.append(_bindings(node.body))
+        self.generic_visit(node)
+        self.scopes.pop()
+
+    def visit_ImportFrom(self, node):
+        if self.modules is None or not self.scopes:
+            return
+        source = self.modules.find(self.relative, node.module or "", node.level)
+        for alias in node.names:
+            local = alias.asname or alias.name
+            if source and alias.name in source[1]:
+                self.scopes[-1][local] = _from_file(source[1][alias.name], source[0])
+            else:  # the imported name may itself be a module
+                dotted = f"{node.module}.{alias.name}" if node.module else alias.name
+                module = self.modules.find(self.relative, dotted, node.level)
+                if module:
+                    self.imported[local] = module
+
+    def visit_Import(self, node):
+        if self.modules is None:
+            return
+        for alias in node.names:
+            module = self.modules.find(self.relative, alias.name, 0)
+            if module and (alias.asname or "." not in alias.name):
+                self.imported[alias.asname or alias.name] = module
+
+    def visit_ClassDef(self, node):
+        self.attributes.append(_attribute_bindings(node))
+        self.generic_visit(node)
+        self.attributes.pop()
+
+    def visit_Call(self, node):
+        if any(kw.arg == "repo_type" and _text(kw.value) in NOT_MODEL_REPOS for kw in node.keywords):
+            self.generic_visit(node)
+            return
+        func = _name_of(node.func)
+        followed = set()
+        if func in LOADERS or func in DOWNLOADERS:
+            keys = {"pretrained_model_name_or_path", "repo_id", "model_name_or_path"}
+            target = node.args[0] if node.args else next(
+                (kw.value for kw in node.keywords if kw.arg in keys), None)
+            if target is not None:
+                self.load(target, f"hf.{func}")
+                followed.add(id(target))
+        if func == "pipeline":
+            for kw in node.keywords:
+                # `tokenizer=` is often an object that was loaded earlier, so only follow `model=`
+                if kw.arg == "model":
+                    self.load(kw.value, "hf.pipeline")
+                    followed.add(id(kw.value))
+                elif kw.arg == "tokenizer":
+                    self.take(kw.value, "hf.pipeline", loader=True)
+        if func == "add_argument" and node.args and is_model_key(_text(node.args[0]) or ""):
+            for kw in node.keywords:
+                if kw.arg in {"default", "choices"}:
+                    self.take(kw.value, "python.option-default")
+        for kw in node.keywords:
+            if not kw.arg or id(kw.value) in followed:
+                continue
+            if is_model_key(kw.arg):
+                self.take(kw.value, "python.keyword", clear=bool(CLEAR_KEY.search(kw.arg)))
+                binding = self.lookup(kw.value)
+                if binding is not None:
+                    self.follow(binding, kw.value.lineno, "python.keyword.variable", False)
+            elif kw.arg in HOSTED_ONLY_KEYS:
+                self.take(kw.value, "python.keyword", hosted_only=True)
+        self.generic_visit(node)
+
+    def assigned(self, name, value, direct=False):
+        if is_model_key(name):
+            self.take(value, "python.assignment", clear=direct and bool(CLEAR_KEY.search(name)))
+        elif name.lower() in HOSTED_ONLY_KEYS or name.lower().startswith("models_to_"):
+            self.take(value, "python.assignment", hosted_only=True)
+
+    def visit_Assign(self, node):
+        for target in node.targets:
+            self.assigned(_name_of(target), node.value, direct=True)
+        self.generic_visit(node)
+
+    def visit_AnnAssign(self, node):
+        if node.value is not None:
+            self.assigned(_name_of(node.target), node.value, direct=True)
+        self.generic_visit(node)
+
+    def visit_Dict(self, node):
+        if any(_text(k) == "repo_type" and _text(v) in NOT_MODEL_REPOS
+               for k, v in zip(node.keys, node.values) if k is not None):
+            self.generic_visit(node)
+            return
+        for key, value in zip(node.keys, node.values):
+            if key is not None:
+                self.assigned(_text(key) or "", value)
+        self.generic_visit(node)
+
+    def visit_FunctionDef(self, node):
+        args = node.args.posonlyargs + node.args.args
+        pairs = list(zip(args[len(args) - len(node.args.defaults):], node.args.defaults))
+        pairs += [(a, d) for a, d in zip(node.args.kwonlyargs, node.args.kw_defaults) if d is not None]
+        for arg, default in pairs:
+            self.assigned(arg.arg, default)
+        self.functions.append(node.name)
+        self.scopes.append(_bindings(node.body, node.args))
+        self.generic_visit(node)
+        self.scopes.pop()
+        self.functions.pop()
+
+    visit_AsyncFunctionDef = visit_FunctionDef
+
+    def visit_Return(self, node):
+        # e.g. def valid_models(): return ["org/a", "org/b"]
+        if self.functions and self.functions[-1].lower().endswith("models") and node.value:
+            self.take(node.value, "python.model-list")
+        self.generic_visit(node)
+
+
+def _from_file(binding, file):
+    if binding is None:
+        return None
+    copy = _Binding()
+    copy.values = [(value, line, file) for value, line, _ in binding.values]
+    copy.runtime = binding.runtime
+    return copy
+
+
+def strip_magics(source: str) -> str:
+    """Replace notebook magics and shell escapes with `pass`, keeping line numbers and indentation."""
+    lines, continued = source.split("\n"), False
+    for index, line in enumerate(lines):
+        text = line.lstrip()
+        if continued:
+            continued = line.rstrip().endswith("\\")
+            lines[index] = ""
+        elif text.startswith(("%", "!")) or re.match(r"[\w, ]+=\s*[!%]\w", text):
+            continued = line.rstrip().endswith("\\")
+            lines[index] = line[:len(line) - len(text)] + "pass"
+    return "\n".join(lines)
+
+
+def parse(source: str) -> ast.Module:
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return ast.parse(source)
+
+
+def scan_tree(tree, modules=None, relative=""):
+    """Return ([Hit], [unresolved lines])."""
+    visitor = _Visitor(modules, relative)
+    visitor.visit(tree)
+    hits = sorted(visitor.found.values(), key=lambda h: (h.line, h.id))
+    return hits, sorted(visitor.unresolved)
+
+
+def scan_notebook(source: str, modules=None, relative=""):
+    """Return ([(cell, Hit)], [(cell, line)], failed cell count)."""
+    found, unresolved, failed = [], [], 0
+    for number, cell in enumerate(json.loads(source).get("cells", [])):
+        if cell.get("cell_type") != "code":
+            continue
+        code = cell.get("source", "")
+        code = code if isinstance(code, str) else "".join(code)
+        first = code.lstrip().split(maxsplit=1)
+        if first and first[0] in SHELL_CELL_MAGICS:
+            found += [(number, Hit(line, provider, model_id, rule))
+                      for line, provider, model_id, rule in scan_shell(code, relative)]
+            continue
+        if first and first[0].startswith("%%") and first[0] not in PYTHON_CELL_MAGICS:
+            continue  # an HTML or file-writing cell
+        try:
+            hits, runtime = scan_tree(parse(strip_magics(code)), modules, relative)
+        except (SyntaxError, ValueError, RecursionError):
+            failed += 1
+            continue
+        found += [(number, hit) for hit in hits]
+        unresolved += [(number, line) for line in runtime]
+    return found, unresolved, failed
