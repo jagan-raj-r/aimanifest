@@ -30,7 +30,8 @@ def load(path):
     AutoModel.from_pretrained(path, trust_remote_code=True)
 '''
 CARDS = {"org/loose": {"license": "apache-2.0", "base_model": "org/base"},
-         "org/custom": {"license": "other", "license_name": "some-terms"},
+         "org/custom": {"license": "other", "license_name": "some-terms",
+                         "license_link": "https://example.com/terms?v=1"},
          "sentence-transformers/all-MiniLM-L6-v2": {}}
 
 
@@ -74,7 +75,8 @@ class ContentTest(unittest.TestCase):
     def test_licenses(self):
         by_name = {c["name"]: c for c in json.loads(build()[1])["components"]}
         self.assertEqual(by_name["loose"]["licenses"], [{"license": {"id": "Apache-2.0"}}])
-        self.assertEqual(by_name["custom"]["licenses"], [{"license": {"name": "some-terms"}}])
+        self.assertEqual(by_name["custom"]["licenses"],
+                         [{"license": {"name": "some-terms", "url": "https://example.com/terms?v=1"}}])
         self.assertNotIn("licenses", by_name["all-MiniLM-L6-v2"])
 
 

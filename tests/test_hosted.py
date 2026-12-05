@@ -6,6 +6,7 @@ from pathlib import Path
 
 from aimanifest.checks import hosted
 from aimanifest.core.scanner import scan
+from aimanifest.detectors.python import strip_magics
 from aimanifest.output import terminal
 
 LIST = {"checked": "2030-01-01", "providers": {"openai": {"models": {
@@ -62,6 +63,14 @@ class NotebookPipTest(unittest.TestCase):
             result = scan(Path(folder))
         self.assertEqual([c.id for c in result.components], ["gpt-4o"])
         self.assertEqual(result.skipped, [])
+
+
+class NotebookLinesTest(unittest.TestCase):
+    def test_help_and_bare_commands_are_skipped_but_python_is_kept(self):
+        for line in ("model.prompt?", "format_fn??", "?print", "ls ./embeddings/", "cd ../x", "%cd x", "!ls"):
+            self.assertEqual(strip_magics(line), "pass", line)
+        for line in ('% (name,)', "!= other)", "ls = 1", "cat -1", "x = what", "print('why?')"):
+            self.assertEqual(strip_magics(line), line, line)
 
 
 class ShippedListTest(unittest.TestCase):

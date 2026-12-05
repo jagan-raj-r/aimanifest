@@ -58,6 +58,8 @@ def _add_info(entry: dict, component: Component):
         entry["version"] = info["sha"]  # the current version, not necessarily the one the code gets
     if info.get("license"):
         entry["licenses"] = [_license(info["license"])]
+        if info.get("licenseLink"):
+            entry["licenses"][0]["license"]["url"] = info["licenseLink"]
     entry["properties"].append({"name": "aimanifest:gated", "value": str(bool(info.get("gated"))).lower()})
     entry["properties"] += [{"name": "aimanifest:base-model", "value": b} for b in info.get("baseModels", [])]
     entry["externalReferences"] = [

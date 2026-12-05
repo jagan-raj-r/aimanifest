@@ -28,6 +28,9 @@ RULES = {
     "noncommercial-license": (
         "the declared license restricts commercial use",
         "read the license, then get permission or choose another model if your use is commercial"),
+    "custom-license": (
+        "the model has its own license terms, which this tool does not read",
+        "read the linked terms before use; they may limit commercial or other use"),
     "no-license": (
         "the author declares no license on Hugging Face, so your right to use the model is unclear",
         "check the model page and its files for terms, or ask the author"),

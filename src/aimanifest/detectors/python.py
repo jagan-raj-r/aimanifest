@@ -460,6 +460,18 @@ def _from_file(binding, file):
     return copy
 
 
+# lines a notebook accepts but Python does not
+NOTEBOOK_ONLY = re.compile(
+    r"%{1,2}[A-Za-z]"                       # %magic (a line starting "% (" is ordinary Python)
+    r"|!(?!=)"                              # !shell command
+    r"|[\w, ]+=\s*[!%]\w"                   # x = !command
+    r"|pip3?\s+(?:install|uninstall)\s"     # pip without "%"
+    r"|(?:ls|cd|cat|mkdir)\s+(?:-\w+\s+)?(?:\.{0,2}/|~/)"  # shell-like command on a path, without "%"
+    r"|\?{0,2}[A-Za-z_][\w.]*\?{1,2}\s*$"   # help: name? or name??
+    r"|\?{1,2}[A-Za-z_][\w.]*\s*$"          # help: ?name
+)
+
+
 def strip_magics(source: str) -> str:
     """Replace notebook magics and shell escapes with `pass`, keeping line numbers and indentation."""
     lines, continued = source.split("\n"), False
@@ -468,8 +480,7 @@ def strip_magics(source: str) -> str:
         if continued:
             continued = line.rstrip().endswith("\\")
             lines[index] = ""
-        elif (text.startswith(("%", "!")) or re.match(r"[\w, ]+=\s*[!%]\w", text)
-              or re.match(r"pip3?\s+(?:install|uninstall)\s", text)):  # notebooks allow it without "%"
+        elif NOTEBOOK_ONLY.match(text):
             continued = line.rstrip().endswith("\\")
             lines[index] = line[:len(line) - len(text)] + "pass"
     return "\n".join(lines)

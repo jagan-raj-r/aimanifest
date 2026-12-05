@@ -17,7 +17,7 @@ class ParseTest(unittest.TestCase):
         info = huggingface.parse({"id": "org/a", "sha": SHA, "gated": "manual",
                                   "cardData": {"license": "llama3.3", "base_model": ["org/base"]}})
         self.assertEqual(info, {"status": "found", "id": "org/a", "license": "llama3.3", "sha": SHA,
-                                "gated": True, "baseModels": ["org/base"]})
+                                "custom": False, "licenseLink": None, "gated": True, "baseModels": ["org/base"]})
 
     def test_tags_other_license_and_bad_types(self):
         self.assertEqual(huggingface.parse({"tags": ["license:mit"], "gated": False})["license"], "mit")
@@ -26,6 +26,13 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(huggingface.parse({"cardData": {"license_name": "some-terms"}})["license"], "some-terms")
         odd = huggingface.parse({"sha": "nope", "cardData": ["x"], "tags": 3})
         self.assertEqual((odd["license"], odd["sha"], odd["baseModels"]), (None, None, []))
+
+    def test_custom_license_link(self):
+        def card(link):
+            return huggingface.parse({"cardData": {"license": "other", "license_name": "x1", "license_link": link}})
+        self.assertEqual(card("https://example.com/terms")["licenseLink"], "https://example.com/terms")
+        for bad in ("LICENSE", "http://example.com/a", "https://a b", "javascript:alert(1)"):
+            self.assertEqual((card(bad)["custom"], card(bad)["licenseLink"]), (True, None))
 
     def test_redirects_may_not_leave_hugging_face(self):
         handler = huggingface._StayOnHost()
@@ -93,6 +100,20 @@ d = "x"; model = "gpt-4o"
         self.assertEqual([(f.rule, f.model) for f in result.findings],
                          [("no-license", "org/none"), ("noncommercial-license", "org/nc")])
         self.assertIn("org/nc: cc-by-nc-sa-4.0", terminal.render(result))
+
+    def test_custom_license_is_not_taken_as_safe(self):
+        (self.root / "a.py").write_text(f'AutoModel.from_pretrained("org/own", revision="{SHA}")', encoding="utf-8")
+
+        def ask(name):
+            return huggingface.parse({"id": name, "cardData": {
+                "license": "other", "license_name": "a-very-long-license-name-of-the-authors-own-terms"}})
+
+        result = scan(self.root)
+        huggingface.enrich(result, ask=ask, path=self.cache)
+        self.assertEqual([f.rule for f in result.findings], ["custom-license"])
+        shown = terminal.render(result)
+        self.assertIn("a-very-long-license-name-of-the-authors-own-terms (custom)", shown)
+        self.assertIn("terms: https://huggingface.co/org/own", shown)
 
     def test_stops_when_rate_limited_and_survives_a_damaged_cache(self):
         self.cache.parent.mkdir()

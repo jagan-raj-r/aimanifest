@@ -46,7 +46,9 @@ def _license(component: Component) -> str:
         return "-"  # not a Hugging Face name
     if info["status"] != "found":
         return "not found" if info["status"] == "not-found" else "not checked"
-    text = clean(info.get("license") or "not declared")[:32]
+    text = clean(info.get("license") or "not declared")[:80]  # long enough for any real name
+    if info.get("custom"):
+        text += " (custom)"
     return f"{text} (gated)" if info.get("gated") else text
 
 

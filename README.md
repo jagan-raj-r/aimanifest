@@ -29,7 +29,7 @@ aimanifest scan path/to/project --format cyclonedx -o aibom.json
 
 ## Risk checks
 
-All checks except the two license rules run offline. The license rules read only the license name, so other restrictive terms are not flagged.
+All checks except the license rules run offline. The license rules read only the license name, so restrictions inside a named license, such as the Llama licenses, are not flagged.
 
 | Rule | Severity | What it flags |
 |---|---|---|
@@ -41,6 +41,7 @@ All checks except the two license rules run offline. The license rules read only
 | `redirected-model` | medium | A name the provider now answers with a different model |
 | `floating-model` | medium | A hosted `-latest` name |
 | `noncommercial-license` | medium | With `--online`: a declared license that restricts commercial use, such as `cc-by-nc-4.0` |
+| `custom-license` | medium | With `--online`: the author's own terms, shown with a link. The tool does not read them |
 | `no-license` | medium | With `--online`: a Hugging Face model with no declared license |
 
 Add `--fail-on high` or `--fail-on medium` to exit with code 1 in CI.

@@ -21,7 +21,9 @@ from ..core.model import ScanResult
 
 API = "https://huggingface.co/api/models/"
 MODEL_ID = re.compile(r"[A-Za-z0-9][\w.-]{0,95}(?:/[A-Za-z0-9][\w.-]{0,95})?", re.ASCII)
+STANDARD = {"mit", "apache-2.0", "bsd-2-clause", "bsd-3-clause", "cc-by-4.0", "cc0-1.0"}
 SHA = re.compile(r"[0-9a-f]{40}")
+LINK = re.compile(r"https://(?:[A-Za-z0-9._~/?=&:+-]|%[0-9A-Fa-f]{2}){1,190}")
 TIMEOUT = 10
 MAX_BYTES = 5 * 1024 * 1024
 MAX_REQUESTS = 400         # Hugging Face allows 500 anonymous requests in five minutes
@@ -60,11 +62,17 @@ def parse(data: dict) -> dict:
     card = data.get("cardData") if isinstance(data.get("cardData"), dict) else {}
     tags = [t for t in data.get("tags", []) if isinstance(t, str)] if isinstance(data.get("tags"), list) else []
     licenses = _texts(card.get("license")) or _texts([t[8:] for t in tags if t.startswith("license:")])
+    custom = licenses == ["other"] or (not licenses and bool(_text(card.get("license_name"))))
     if licenses in ([], ["other"]):  # some authors give only the name
         licenses = _texts(card.get("license_name")) or licenses
+    if len(licenses) == 1 and licenses[0].lower() in STANDARD:
+        custom = False  # filed as "other", but the name given is a well known license
     sha = _text(data.get("sha"))
+    link = _text(card.get("license_link"))
     return {"status": "found", "id": _text(data.get("id")),
             "license": " / ".join(licenses) or None,
+            "custom": custom,  # the author's own terms, not a standard license
+            "licenseLink": link if custom and link and LINK.fullmatch(link) else None,
             "sha": sha if sha and SHA.fullmatch(sha) else None,
             "gated": data.get("gated") not in (False, None),
             "baseModels": _texts(card.get("base_model"))}
@@ -94,7 +102,7 @@ def cache_file() -> Path:
     if not folder:
         base = os.environ.get("LOCALAPPDATA") if os.name == "nt" else os.environ.get("XDG_CACHE_HOME")
         folder = Path(base) / "aimanifest" if base else Path.home() / ".cache" / "aimanifest"
-    return Path(folder) / "huggingface.json"
+    return Path(folder) / "huggingface-v2.json"  # change the number when the stored fields change
 
 
 def _load_cache(path: Path, now: float) -> dict:
