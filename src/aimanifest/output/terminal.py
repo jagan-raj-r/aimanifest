@@ -20,7 +20,8 @@ def _place(finding: Finding) -> str:
     e = finding.evidence
     place = e.where() if e.line else e.file  # weight files have no line
     if finding.model:
-        return f"{place}  {finding.model}"
+        detail = f": {finding.note}" if finding.note else ""
+        return f"{place}  {finding.model}{detail}"
     return f"{place}  (model chosen at run time)" if finding.runtime else place
 
 
@@ -77,5 +78,7 @@ def render(result: ScanResult, verbose: bool = False) -> str:
             notes.append(f"  ... and {len(result.skipped) - len(shown)} more (use -v)")
     if notes:
         out += [""] + notes
+    if result.list_note:
+        out += ["", result.list_note]
     out += ["", "'hf-style' names are not yet confirmed against a registry. Licenses are not checked yet."]
     return "\n".join(out)

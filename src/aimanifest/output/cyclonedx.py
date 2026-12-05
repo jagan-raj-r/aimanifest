@@ -23,7 +23,7 @@ def _risk(finding: Finding) -> str:
     e = finding.evidence
     return json.dumps({"rule": finding.rule, "severity": finding.severity, "file": e.file,
                        "cell": e.cell, "line": e.line or None, "model": finding.model,
-                       "modelChosenAtRunTime": finding.runtime})
+                       "modelChosenAtRunTime": finding.runtime, "note": finding.note})
 
 
 def render(result: ScanResult) -> str:

@@ -468,7 +468,8 @@ def strip_magics(source: str) -> str:
         if continued:
             continued = line.rstrip().endswith("\\")
             lines[index] = ""
-        elif text.startswith(("%", "!")) or re.match(r"[\w, ]+=\s*[!%]\w", text):
+        elif (text.startswith(("%", "!")) or re.match(r"[\w, ]+=\s*[!%]\w", text)
+              or re.match(r"pip3?\s+(?:install|uninstall)\s", text)):  # notebooks allow it without "%"
             continued = line.rstrip().endswith("\\")
             lines[index] = line[:len(line) - len(text)] + "pass"
     return "\n".join(lines)

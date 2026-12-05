@@ -1,6 +1,8 @@
 """Runs the detectors over a folder and merges duplicates."""
+import datetime
 from pathlib import Path
 
+from ..checks import hosted
 from ..checks.rules import PICKLE_SUFFIXES, SEVERITIES
 from ..detectors import python, text
 from .files import find_files, is_weight_file, read_text
@@ -29,7 +31,7 @@ def _merge_short_names(components: dict):
                 full.evidence += short.evidence
 
 
-def scan(root: Path, include_tests: bool = False) -> ScanResult:
+def scan(root: Path, include_tests: bool = False, today: datetime.date | None = None) -> ScanResult:
     components: dict[tuple, Component] = {}
     weights, unresolved, skipped = [], [], []
     sources, trees = [], {}
@@ -108,6 +110,9 @@ def scan(root: Path, include_tests: bool = False) -> ScanResult:
     ordered = sorted(components.values(), key=lambda c: (c.id.lower(), c.provider))
     for component in ordered:
         component.evidence.sort(key=lambda e: (e.file, e.cell or 0, e.line))
+    today = today or datetime.date.today()
+    findings += hosted.check(ordered, today)
     findings.sort(key=lambda f: (-SEVERITIES.index(f.severity), f.rule, f.evidence.file,
                                  f.evidence.cell or 0, f.evidence.line, f.model or ""))
-    return ScanResult(ordered, weights, unresolved, skipped, count, findings)
+    return ScanResult(ordered, weights, unresolved, skipped, count, findings,
+                      hosted.list_note(ordered, today))

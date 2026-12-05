@@ -40,6 +40,7 @@ class Finding:
     evidence: Evidence
     model: str | None = None   # when the code shows which model is affected
     runtime: bool = False      # a model is loaded here, but its name is only known at run time
+    note: str | None = None    # detail for this model, e.g. a retirement date
 
 
 @dataclass
@@ -50,3 +51,4 @@ class ScanResult:
     skipped: list[str]             # files that could not be read
     files_scanned: int
     findings: list[Finding] = field(default_factory=list)
+    list_note: str | None = None   # how current the retirement list is
