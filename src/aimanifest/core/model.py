@@ -2,28 +2,41 @@
 from dataclasses import dataclass, field
 
 
-@dataclass(frozen=True, order=True)
+@dataclass(frozen=True)
 class Evidence:
     file: str          # path relative to the scanned folder, with forward slashes
     line: int          # line in the file, or in the cell for notebooks
     rule: str
     cell: int | None = None
+    defined: str | None = None  # "file:line" where a variable got the value
 
     def where(self) -> str:
         if self.cell is None:
-            return f"{self.file}:{self.line}"
-        return f"{self.file} (cell {self.cell}, line {self.line})"
+            text = f"{self.file}:{self.line}"
+        else:
+            text = f"{self.file} (cell {self.cell}, line {self.line})"
+        if self.defined and self.defined != f"{self.file}:{self.line}":
+            text += f"  [name set at {self.defined}]" if self.cell is None else ""
+        return text
 
 
 @dataclass
 class Component:
     id: str
+    provider: str
     evidence: list[Evidence] = field(default_factory=list)
+
+
+@dataclass
+class WeightFile:
+    file: str
+    size: int
 
 
 @dataclass
 class ScanResult:
     components: list[Component]
+    weight_files: list[WeightFile]
     unresolved: list[Evidence]     # model loads whose name is only known at runtime
     skipped: list[str]             # files that could not be read
     files_scanned: int

@@ -1,44 +1,82 @@
 """Runs the detectors over a folder and merges duplicates."""
 from pathlib import Path
 
-from ..detectors import huggingface
-from .files import find_files, read_text
-from .model import Component, Evidence, ScanResult
+from ..detectors import python, text
+from .files import find_files, is_weight_file, read_text
+from .model import Component, Evidence, ScanResult, WeightFile
+
+# the sentence-transformers library accepts its own models without the organisation
+SHORT_NAME_ORG = "sentence-transformers/"
+
+
+def _merge_short_names(components: dict):
+    for key, full in list(components.items()):
+        provider, model_id = key
+        if provider == "hf-style" and model_id.startswith(SHORT_NAME_ORG):
+            short = components.pop((provider, model_id.removeprefix(SHORT_NAME_ORG)), None)
+            if short:
+                full.evidence += short.evidence
 
 
 def scan(root: Path, include_tests: bool = False) -> ScanResult:
-    components: dict[str, Component] = {}
-    unresolved, skipped, count = [], [], 0
+    components: dict[tuple, Component] = {}
+    weights, unresolved, skipped = [], [], []
+    sources, trees = [], {}
+    modules = python.Modules()
+    count = 0
 
-    def add(model_id, evidence):
-        component = components.setdefault(model_id.lower(), Component(model_id))
-        component.evidence.append(evidence)
+    def add(provider, model_id, evidence):
+        key = (provider, model_id.lower())
+        components.setdefault(key, Component(model_id, provider)).evidence.append(evidence)
 
+    def failed(name, error):
+        skipped.append(f"{name}: {type(error).__name__}")
+
+    errors = (OSError, SyntaxError, ValueError, RecursionError, AttributeError)
+
+    # first pass: parse Python so that constants can be followed across files
     for path, relative in find_files(root, include_tests):
         name = relative.as_posix()
+        if is_weight_file(path):
+            weights.append(WeightFile(name, path.stat().st_size))
+            continue
         count += 1
-        try:
-            source = read_text(path)
-            suffix = path.suffix.lower()
-            if suffix == ".py":
-                found, runtime = huggingface.scan_python(source)
-                for line, model_id, rule in found:
-                    add(model_id, Evidence(name, line, rule))
-                unresolved += [Evidence(name, line, "hf.runtime-name") for line in runtime]
-            elif suffix == ".ipynb":
-                found, runtime, failed = huggingface.scan_notebook(source)
-                for cell, line, model_id, rule in found:
-                    add(model_id, Evidence(name, line, rule, cell))
-                unresolved += [Evidence(name, line, "hf.runtime-name", cell) for cell, line in runtime]
-                if failed:
-                    skipped.append(f"{name}: {failed} cell(s) could not be parsed")
-            else:
-                for line, model_id, rule in huggingface.scan_yaml(source):
-                    add(model_id, Evidence(name, line, rule))
-        except (OSError, SyntaxError, ValueError, RecursionError, AttributeError) as error:
-            skipped.append(f"{name}: {type(error).__name__}")
+        sources.append((path, name))
+        if path.suffix.lower() == ".py":
+            try:
+                trees[name] = python.parse(read_text(path))
+                modules.add(name, trees[name])
+            except errors as error:
+                failed(name, error)
 
-    ordered = [components[key] for key in sorted(components)]
+    # second pass: find models
+    for path, name in sources:
+        suffix = path.suffix.lower()
+        try:
+            if suffix == ".py":
+                if name not in trees:
+                    continue
+                hits, runtime = python.scan_tree(trees[name], modules, name)
+                for h in hits:
+                    add(h.provider, h.id, Evidence(name, h.line, h.rule, defined=h.defined))
+                unresolved += [Evidence(name, line, "python.runtime-name") for line in runtime]
+            elif suffix == ".ipynb":
+                hits, runtime, broken = python.scan_notebook(read_text(path), modules, name)
+                for cell, h in hits:
+                    add(h.provider, h.id, Evidence(name, h.line, h.rule, cell, h.defined))
+                unresolved += [Evidence(name, line, "python.runtime-name", cell) for cell, line in runtime]
+                if broken:
+                    skipped.append(f"{name}: {broken} cell(s) could not be parsed")
+            else:
+                source = read_text(path)
+                found = text.scan_shell(source, path.name) if suffix == ".sh" else text.scan_yaml(source)
+                for line, provider, model_id, rule in found:
+                    add(provider, model_id, Evidence(name, line, rule))
+        except errors as error:
+            failed(name, error)
+
+    _merge_short_names(components)
+    ordered = sorted(components.values(), key=lambda c: (c.id.lower(), c.provider))
     for component in ordered:
         component.evidence.sort(key=lambda e: (e.file, e.cell or 0, e.line))
-    return ScanResult(ordered, unresolved, skipped, count)
+    return ScanResult(ordered, weights, unresolved, skipped, count)

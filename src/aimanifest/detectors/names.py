@@ -1,0 +1,92 @@
+"""Decides whether a string names a model, and who serves it.
+
+Providers:
+  openai, anthropic, google, ...  a hosted model name that matches that provider's naming
+  api-catalog                     a hosted catalogue style such as meta/llama-3.1-8b-instruct,
+                                  used by NVIDIA, Replicate and others
+  hf-style                        organisation/name, or a name given to a model loader.
+                                  Not confirmed against any registry.
+"""
+import re
+
+REPO_ID = re.compile(r"[A-Za-z0-9][\w.-]{0,95}/[A-Za-z0-9][\w.:-]{0,95}")
+# a name without an organisation, accepted only as the argument of a model loader
+BARE_ID = re.compile(r"[A-Za-z][\w.-]{2,95}")
+# variable, keyword, parameter, option or key names that hold a model
+MODEL_KEY = re.compile(
+    r"(?:^|_)(?:(?:model|models|llm|vision_tower|tokenizer)(?:_(?:id|ids|name|names|path|name_or_path|checkpoint))?"
+    r"|repo_id)$", re.IGNORECASE)
+# keys that hold a model only when the value is clearly a hosted model name
+HOSTED_ONLY_KEYS = {"deployment_name", "azure_deployment"}
+
+FILE_SUFFIXES = (".json", ".jsonl", ".yaml", ".yml", ".txt", ".csv", ".tsv", ".py", ".sh", ".md",
+                 ".pt", ".pth", ".bin", ".pkl", ".ckpt", ".safetensors", ".gguf", ".onnx",
+                 ".parquet", ".pdf", ".png", ".jpg", ".zip", ".log")
+NOT_ORGS = {"application", "text", "image", "audio", "video", "multipart", "path", "checkpoints",
+            "checkpoint", "models", "model", "data", "datasets", "outputs", "output", "results",
+            "weights", "ckpt", "logs", "tmp", "home", "workspace", "configs", "config", "src", "usr",
+            "mock", "fake", "dummy"}
+
+_HOSTED = [(provider, re.compile(pattern)) for provider, pattern in (
+    ("openai", r"(?:chat)?gpt-[3-9](?:[\w.-]*\w)?|o[134](?:-(?:mini|pro|preview))?(?:-\d{4}-\d\d-\d\d)?"
+               r"|text-embedding-(?:3-(?:small|large)|ada-002)|text-davinci-\d+|dall-e-\d|tts-1(?:-hd)?"
+               r"|whisper-1|gpt-image-[\w.-]*\w|sora-\d(?:-pro)?"),
+    ("anthropic", r"claude-(?:\d|opus|sonnet|haiku|instant|fable)(?:[\w.-]*\w)?"),
+    ("google", r"gemini-(?:\d|pro|flash|embedding)(?:[\w.-]*\w)?|(?:imagen|veo)-\d(?:[\w.-]*\w)?"
+               r"|text-embedding-00\d|embedding-001"),
+    ("aws-bedrock", r"(?:(?:us|eu|apac|global)\.)?(?:amazon|anthropic|meta|mistral|cohere|ai21|stability|deepseek)"
+                    r"\.[a-z][\w.-]*-[\w.-]*\w(?::\d+)?"),
+    ("groq", r"llama-?\d(?:\.\d)?-\d+b-(?:\d{4,}|versatile|instant)|mixtral-8x7b-32768"),
+    ("mistral", r"(?:open-)?(?:mistral|ministral|codestral|pixtral)-(?:tiny|small|medium|large|embed|latest|nemo)"
+                r"(?:-[\w.]*\w)?"),
+    ("cohere", r"command-(?:r|a|light|nightly)(?:-[\w.-]*\w)?|(?:embed|rerank)-(?:english|multilingual)-[\w.]*\w"),
+    ("xai", r"grok-\d(?:[\w.-]*\w)?"),
+    ("deepseek", r"deepseek-(?:chat|reasoner)"),
+    ("ollama", r"(?:llama|qwen|phi|gemma|mistral|deepseek-r)[\d.]*:[\w.-]*\w"),
+)]
+# "provider/model" routing prefixes used by libraries such as LiteLLM
+_ROUTES = {"anthropic": "anthropic", "gemini": "google", "vertex_ai": "google", "xai": "xai",
+           "ollama": "ollama", "ollama_chat": "ollama", "groq": "groq", "azure": "azure",
+           "bedrock": "aws-bedrock", "apigee": "apigee"}
+
+
+def hosted_provider(value: str) -> str | None:
+    return next((provider for provider, pattern in _HOSTED if pattern.fullmatch(value)), None)
+
+
+def is_repo_id(value: str) -> bool:
+    if not REPO_ID.fullmatch(value):
+        return False
+    org, name = value.split("/")
+    return (org.lower() not in NOT_ORGS
+            and not name.lower().endswith(FILE_SUFFIXES)
+            and "path/to" not in value.lower())
+
+
+def is_model_key(name: str) -> bool:
+    return bool(MODEL_KEY.search(name.lstrip("-").replace("-", "_")))
+
+
+def classify(value: str, loader: bool = False) -> tuple[str, str] | None:
+    """Return (provider, model id) for a string used as a model, or None.
+
+    `loader` means the string is the argument of a model loader, so a bare name is accepted.
+    """
+    value = value.strip()
+    plain = value.removeprefix("models/") if value.startswith("models/gemini") else value
+    provider = hosted_provider(plain)
+    if provider:
+        return provider, plain
+    prefix, slash, rest = value.partition("/")
+    if slash and rest and "/" not in rest:
+        if prefix in _ROUTES and re.fullmatch(r"[\w.:-]*\w", rest):
+            return _ROUTES[prefix], rest
+        # openai/gpt-oss-* and openai/whisper-large-* are open weights, not the hosted API
+        if prefix == "openai" and hosted_provider(rest) == "openai" and not rest.startswith("gpt-oss"):
+            return "openai", rest
+    if is_repo_id(value):
+        return ("api-catalog" if prefix == "meta" else "hf-style"), value
+    if (loader and BARE_ID.fullmatch(value) and "." not in value[-6:]
+            and value.lower() not in NOT_ORGS):
+        return "hf-style", value
+    return None

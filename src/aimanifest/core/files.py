@@ -2,7 +2,9 @@
 import os
 from pathlib import Path
 
-SUFFIXES = {".py", ".ipynb", ".yaml", ".yml"}
+SOURCE_SUFFIXES = {".py", ".ipynb", ".yaml", ".yml", ".sh"}
+# model weight files are listed by name and size only; they are never opened
+WEIGHT_SUFFIXES = {".safetensors", ".gguf", ".onnx", ".pt", ".pth", ".ckpt", ".nemo", ".tflite", ".mlmodel"}
 SKIP_DIRS = {".git", ".hg", ".svn", ".github", "node_modules", "__pycache__", ".venv", "venv",
              "site-packages", "dist", "build", ".tox", ".mypy_cache", ".pytest_cache"}
 TEST_DIRS = {"test", "tests"}
@@ -15,8 +17,15 @@ def is_test_file(relative: Path) -> bool:
             or name.startswith("test_") or name.endswith("_test.py") or name == "conftest.py")
 
 
+def is_weight_file(path: Path) -> bool:
+    name = path.name.lower()
+    # .bin is used for many things, so only the usual Hugging Face weight names count
+    return (path.suffix.lower() in WEIGHT_SUFFIXES
+            or (name.endswith(".bin") and name.startswith(("pytorch_model", "diffusion_pytorch_model"))))
+
+
 def find_files(root: Path, include_tests: bool = False):
-    """Yield (path, relative path) for files worth reading. Symbolic links are not followed."""
+    """Yield (path, relative path) for files of interest. Symbolic links are not followed."""
     if root.is_file():
         yield root, Path(root.name)
         return
@@ -25,7 +34,7 @@ def find_files(root: Path, include_tests: bool = False):
         for name in sorted(files):
             path = Path(folder) / name
             relative = path.relative_to(root)
-            if path.suffix.lower() not in SUFFIXES or path.is_symlink():
+            if path.is_symlink() or not (path.suffix.lower() in SOURCE_SUFFIXES or is_weight_file(path)):
                 continue
             if not include_tests and is_test_file(relative):
                 continue

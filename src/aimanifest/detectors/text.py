@@ -1,0 +1,73 @@
+"""Finds models in YAML files and shell scripts, line by line."""
+import re
+
+from .names import FILE_SUFFIXES, HOSTED_ONLY_KEYS, classify, hosted_provider, is_model_key
+
+YAML_PAIR = re.compile(r"""^\s*(?:-\s+)?["']?([\w.-]+)["']?\s*:\s*["']?([^\s"'#]+)["']?\s*(?:#.*)?$""")
+
+
+def scan_yaml(source: str):
+    """Return [(line, provider, id, rule)] for 'model-like key: name' lines."""
+    found = []
+    for number, line in enumerate(source.split("\n"), 1):
+        match = YAML_PAIR.match(line.rstrip("\r"))
+        if not match:
+            continue
+        key = match[1].split(".")[-1]
+        result = classify(match[2])
+        if result and (is_model_key(key) or (key in HOSTED_ONLY_KEYS and hosted_provider(result[1]))):
+            found.append((number, *result, "yaml.key"))
+    return found
+
+
+ASSIGNMENT = re.compile(r"""(?<![\w$-])([A-Za-z_]\w*)=(["']?)([A-Za-z0-9][\w./:-]*)\2(?=\s|;|$)""")
+OPTION = re.compile(r"""(--[\w-]+)(?:\s+|=)["']?([A-Za-z0-9][\w./:-]*)["']?(?=\s|;|$)""")
+HF_DOWNLOAD = re.compile(r"""\b(?:huggingface-cli|hf)\s+download\s+["']?([\w.-]+/[\w.-]+)""")
+DOWNLOAD = re.compile(r"\b(?:wget|curl)\b")
+URL = re.compile(r"""https?://[^\s"'<>|;)]+""")
+WEIGHTS = (".safetensors", ".gguf", ".onnx", ".pt", ".pth", ".ckpt", ".nemo", ".tflite")
+ARCHIVES = (".tar.gz", ".tar", ".tgz", ".zip")
+MODEL_HINT = re.compile(r"model|weight|checkpoint|ckpt", re.IGNORECASE)
+
+
+def _from_url(url: str, context: str) -> str | None:
+    name = url.split("?")[0].rstrip("/").rsplit("/", 1)[-1]
+    if "$" in name:
+        return None
+    if name.lower().endswith(WEIGHTS):
+        return name
+    for suffix in ARCHIVES:
+        # an archive counts only when the script, its path or the target folder says it holds a model
+        if name.lower().endswith(suffix) and MODEL_HINT.search(context):
+            return name[:-len(suffix)]
+    return None
+
+
+def scan_shell(source: str, filename: str):
+    """Return [(line, provider, id, rule)] for model downloads and obvious model settings."""
+    found = []
+    for number, raw in enumerate(source.split("\n"), 1):
+        line = raw.strip()
+        if line.startswith("#") or line.startswith("echo "):
+            continue
+        hits = {}
+        if DOWNLOAD.search(line):
+            for url in URL.findall(line):
+                name = _from_url(url, f"{filename} {line}")
+                if name:
+                    hits[name] = ("download", "shell.download")
+        download = HF_DOWNLOAD.search(line)
+        if download and not re.search(r"--repo-type[ =]+(?:dataset|space)", line):
+            hits[download[1]] = ("hf-style", "shell.hf-download")
+        pairs = [(m[1], m[3], "shell.assignment") for m in ASSIGNMENT.finditer(line)]
+        pairs += [(m[1], m[2], "shell.option") for m in OPTION.finditer(line)]
+        for key, value, rule in pairs:
+            if not is_model_key(key) or value.lower().endswith(FILE_SUFFIXES):
+                continue
+            result = classify(value)
+            if result is None and re.fullmatch(r"(?=.*\d)[A-Za-z][\w.]*-[\w.-]*\w", value):
+                result = ("unknown", value)  # e.g. model="my-net_7b_stage3"
+            if result:
+                hits[result[1]] = (result[0], rule)
+        found += [(number, provider, model_id, rule) for model_id, (provider, rule) in hits.items()]
+    return found

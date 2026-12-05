@@ -1,4 +1,4 @@
-"""Finds Hugging Face style model IDs in Python, notebooks and YAML.
+"""Finds models in Python source and notebooks. Code is parsed, never imported or run.
 
 Precision first: a string is reported only when the surrounding code shows it is used as a model.
 """
@@ -6,15 +6,9 @@ import ast
 import json
 import re
 import warnings
+from dataclasses import dataclass
 
-# organisation/name
-REPO_ID = re.compile(r"[A-Za-z0-9][\w.-]{0,95}/[A-Za-z0-9][\w.:-]{0,95}")
-# a name without an organisation, accepted only as the argument of a Hugging Face loader
-BARE_ID = re.compile(r"[A-Za-z][\w.-]{2,95}")
-# variable, keyword, parameter, option or YAML key names that hold a model
-MODEL_KEY = re.compile(
-    r"(?:^|_)(?:(?:model|models|llm|vision_tower|tokenizer)(?:_(?:id|ids|name|names|path|name_or_path|checkpoint))?"
-    r"|repo_id)$", re.IGNORECASE)
+from .names import HOSTED_ONLY_KEYS, classify, hosted_provider, is_model_key
 
 # calls whose first argument names a model
 LOADERS = {"from_pretrained", "SentenceTransformer", "CrossEncoder"}
@@ -23,26 +17,14 @@ NOT_MODEL_REPOS = {"dataset", "space"}
 # notebook cell magics whose body is still Python
 PYTHON_CELL_MAGICS = {"%%time", "%%timeit", "%%capture", "%%prun"}
 
-FILE_SUFFIXES = (".json", ".jsonl", ".yaml", ".yml", ".txt", ".csv", ".tsv", ".py", ".sh", ".md",
-                 ".pt", ".pth", ".bin", ".pkl", ".ckpt", ".safetensors", ".gguf", ".onnx",
-                 ".parquet", ".pdf", ".png", ".jpg", ".zip", ".log")
-NOT_ORGS = {"application", "text", "image", "audio", "video", "multipart", "path", "checkpoints",
-            "checkpoint", "models", "model", "data", "datasets", "outputs", "output", "results",
-            "weights", "ckpt", "logs", "tmp", "home", "workspace", "configs", "config", "src", "usr",
-            "mock", "fake", "dummy"}
 
-
-def is_repo_id(value: str) -> bool:
-    if not REPO_ID.fullmatch(value):
-        return False
-    org, name = value.split("/")
-    return (org.lower() not in NOT_ORGS
-            and not name.lower().endswith(FILE_SUFFIXES)
-            and "path/to" not in value.lower())
-
-
-def is_model_key(name: str) -> bool:
-    return bool(MODEL_KEY.search(name.lstrip("-").replace("-", "_")))
+@dataclass(frozen=True)
+class Hit:
+    line: int
+    provider: str
+    id: str
+    rule: str
+    defined: str | None = None  # where a variable got the value, when not on the same line
 
 
 def _name_of(node) -> str:
@@ -101,14 +83,14 @@ class _Binding:
     """What the code assigns to one variable."""
 
     def __init__(self):
-        self.literals = []
+        self.values = []      # (string, line, file or None for the current file)
         self.runtime = False  # it can also hold a value that is not written in the code
 
     def add(self, value):
         if isinstance(value, ast.Constant) and value.value is None:
             return  # an empty placeholder
         if value is not None:
-            self.literals += list(_literals(value))
+            self.values += [(x.value, x.lineno, None) for x in _literals(value)]
         if value is None or not _is_fixed(value):
             self.runtime = True
 
@@ -176,44 +158,85 @@ def _attribute_bindings(cls: ast.ClassDef):
     return found
 
 
-class _Visitor(ast.NodeVisitor):
+class Modules:
+    """Constants defined at the top level of the project's own modules, for following imports."""
+
     def __init__(self):
-        self.found = {}          # (line, id) -> rule
+        self.constants = {}  # module parts -> (file, {name: _Binding})
+
+    def add(self, relative: str, tree: ast.Module):
+        parts = tuple(relative.removesuffix(".py").split("/"))
+        if parts[-1] == "__init__":
+            parts = parts[:-1]
+        fixed = {name: b for name, b in _bindings(tree.body).items() if b.values and not b.runtime}
+        if parts and fixed:
+            self.constants[parts] = (relative, fixed)
+
+    def find(self, current: str, module: str, level: int):
+        """Return (file, constants) for an import, only when exactly one module matches."""
+        wanted = tuple(module.split(".")) if module else ()
+        here = tuple(current.split("/")[:-1])
+        if level:
+            if level - 1 > len(here):
+                return None
+            return self.constants.get(here[:len(here) - (level - 1)] + wanted)
+        if not wanted:
+            return None
+        if here + wanted in self.constants:  # a sibling module
+            return self.constants[here + wanted]
+        matches = [v for k, v in self.constants.items() if k[-len(wanted):] == wanted]
+        return matches[0] if len(matches) == 1 else None
+
+
+class _Visitor(ast.NodeVisitor):
+    def __init__(self, modules, relative):
+        self.modules = modules
+        self.relative = relative
+        self.found = {}          # (line, provider, id) -> Hit
         self.unresolved = set()  # lines
         self.functions = []
         self.scopes = []         # variable bindings, outermost first
         self.attributes = []     # self.x bindings of the enclosing classes
+        self.imported = {}       # local module alias -> (file, constants)
 
-    def accept(self, value, line, rule, bare):
-        value = value.strip()
-        if is_repo_id(value) or (bare and BARE_ID.fullmatch(value) and "." not in value[-6:]
-                                 and value.lower() not in NOT_ORGS):
-            self.found.setdefault((line, value), rule)
-            return True
-        return False
+    def accept(self, value, line, rule, loader=False, defined=None, hosted_only=False):
+        result = classify(value, loader)
+        if result is None or (hosted_only and hosted_provider(result[1]) is None):
+            return False
+        key = (line, *result)
+        if key not in self.found or (defined and not self.found[key].defined):
+            self.found[key] = Hit(line, *result, rule, defined)
+        return True
 
-    def take(self, node, rule, bare=False):
+    def take(self, node, rule, loader=False, hosted_only=False):
         for literal in _literals(node):
-            self.accept(literal.value, literal.lineno, rule, bare)
+            self.accept(literal.value, literal.lineno, rule, loader, hosted_only=hosted_only)
 
     def lookup(self, node):
         if isinstance(node, ast.Name):
             return next((s[node.id] for s in reversed(self.scopes) if node.id in s), None)
-        if (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
-                and node.value.id == "self" and self.attributes):
-            return self.attributes[-1].get(node.attr)
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+            if node.value.id == "self" and self.attributes:
+                return self.attributes[-1].get(node.attr)
+            if node.value.id in self.imported:
+                file, constants = self.imported[node.value.id]
+                return _from_file(constants.get(node.attr), file)
         return None
+
+    def follow(self, binding, line, rule, loader):
+        """Report what a variable holds at the line that uses it."""
+        hits = [self.accept(value, line, rule, loader, f"{file or self.relative}:{at}")
+                for value, at, file in binding.values]
+        return any(hits)
 
     def load(self, node, rule):
         """Handle the argument that names the model in a loader call."""
         binding = self.lookup(node)
         if binding is not None:
-            # report the line where the model is loaded
-            hits = [self.accept(x.value, node.lineno, f"{rule}.variable", True) for x in binding.literals]
-            if binding.runtime or not any(hits):
+            if not self.follow(binding, node.lineno, f"{rule}.variable", True) or binding.runtime:
                 self.unresolved.add(node.lineno)
             return
-        self.take(node, rule, bare=True)
+        self.take(node, rule, loader=True)
         if not _is_fixed(node):
             self.unresolved.add(node.lineno)
 
@@ -221,6 +244,28 @@ class _Visitor(ast.NodeVisitor):
         self.scopes.append(_bindings(node.body))
         self.generic_visit(node)
         self.scopes.pop()
+
+    def visit_ImportFrom(self, node):
+        if self.modules is None or not self.scopes:
+            return
+        source = self.modules.find(self.relative, node.module or "", node.level)
+        for alias in node.names:
+            local = alias.asname or alias.name
+            if source and alias.name in source[1]:
+                self.scopes[-1][local] = _from_file(source[1][alias.name], source[0])
+            else:  # the imported name may itself be a module
+                dotted = f"{node.module}.{alias.name}" if node.module else alias.name
+                module = self.modules.find(self.relative, dotted, node.level)
+                if module:
+                    self.imported[local] = module
+
+    def visit_Import(self, node):
+        if self.modules is None:
+            return
+        for alias in node.names:
+            module = self.modules.find(self.relative, alias.name, 0)
+            if module and (alias.asname or "." not in alias.name):
+                self.imported[alias.asname or alias.name] = module
 
     def visit_ClassDef(self, node):
         self.attributes.append(_attribute_bindings(node))
@@ -232,36 +277,52 @@ class _Visitor(ast.NodeVisitor):
             self.generic_visit(node)
             return
         func = _name_of(node.func)
+        followed = set()
         if func in LOADERS or func in DOWNLOADERS:
             keys = {"pretrained_model_name_or_path", "repo_id", "model_name_or_path"}
             target = node.args[0] if node.args else next(
                 (kw.value for kw in node.keywords if kw.arg in keys), None)
             if target is not None:
                 self.load(target, f"hf.{func}")
+                followed.add(id(target))
         if func == "pipeline":
             for kw in node.keywords:
                 # `tokenizer=` is often an object that was loaded earlier, so only follow `model=`
                 if kw.arg == "model":
                     self.load(kw.value, "hf.pipeline")
+                    followed.add(id(kw.value))
                 elif kw.arg == "tokenizer":
-                    self.take(kw.value, "hf.pipeline", bare=True)
+                    self.take(kw.value, "hf.pipeline", loader=True)
         if func == "add_argument" and node.args and is_model_key(_text(node.args[0]) or ""):
             for kw in node.keywords:
                 if kw.arg in {"default", "choices"}:
                     self.take(kw.value, "python.option-default")
         for kw in node.keywords:
-            if kw.arg and is_model_key(kw.arg):
+            if not kw.arg or id(kw.value) in followed:
+                continue
+            if is_model_key(kw.arg):
                 self.take(kw.value, "python.keyword")
+                binding = self.lookup(kw.value)
+                if binding is not None:
+                    self.follow(binding, kw.value.lineno, "python.keyword.variable", False)
+            elif kw.arg in HOSTED_ONLY_KEYS:
+                self.take(kw.value, "python.keyword", hosted_only=True)
         self.generic_visit(node)
 
+    def assigned(self, name, value):
+        if is_model_key(name):
+            self.take(value, "python.assignment")
+        elif name.lower() in HOSTED_ONLY_KEYS:
+            self.take(value, "python.assignment", hosted_only=True)
+
     def visit_Assign(self, node):
-        if any(is_model_key(_name_of(t)) for t in node.targets):
-            self.take(node.value, "python.assignment")
+        for target in node.targets:
+            self.assigned(_name_of(target), node.value)
         self.generic_visit(node)
 
     def visit_AnnAssign(self, node):
-        if node.value is not None and is_model_key(_name_of(node.target)):
-            self.take(node.value, "python.assignment")
+        if node.value is not None:
+            self.assigned(_name_of(node.target), node.value)
         self.generic_visit(node)
 
     def visit_Dict(self, node):
@@ -270,8 +331,8 @@ class _Visitor(ast.NodeVisitor):
             self.generic_visit(node)
             return
         for key, value in zip(node.keys, node.values):
-            if key is not None and is_model_key(_text(key) or ""):
-                self.take(value, "python.dict-entry")
+            if key is not None:
+                self.assigned(_text(key) or "", value)
         self.generic_visit(node)
 
     def visit_FunctionDef(self, node):
@@ -279,8 +340,7 @@ class _Visitor(ast.NodeVisitor):
         pairs = list(zip(args[len(args) - len(node.args.defaults):], node.args.defaults))
         pairs += [(a, d) for a, d in zip(node.args.kwonlyargs, node.args.kw_defaults) if d is not None]
         for arg, default in pairs:
-            if is_model_key(arg.arg):
-                self.take(default, "python.parameter-default")
+            self.assigned(arg.arg, default)
         self.functions.append(node.name)
         self.scopes.append(_bindings(node.body, node.args))
         self.generic_visit(node)
@@ -294,6 +354,15 @@ class _Visitor(ast.NodeVisitor):
         if self.functions and self.functions[-1].lower().endswith("models") and node.value:
             self.take(node.value, "python.model-list")
         self.generic_visit(node)
+
+
+def _from_file(binding, file):
+    if binding is None:
+        return None
+    copy = _Binding()
+    copy.values = [(value, line, file) for value, line, _ in binding.values]
+    copy.runtime = binding.runtime
+    return copy
 
 
 def strip_magics(source: str) -> str:
@@ -310,22 +379,24 @@ def strip_magics(source: str) -> str:
     return "\n".join(lines)
 
 
-def scan_python(source: str):
-    """Return ([(line, id, rule)], [unresolved lines]). Raises SyntaxError."""
+def parse(source: str) -> ast.Module:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        tree = ast.parse(source)
-    visitor = _Visitor()
+        return ast.parse(source)
+
+
+def scan_tree(tree, modules=None, relative=""):
+    """Return ([Hit], [unresolved lines])."""
+    visitor = _Visitor(modules, relative)
     visitor.visit(tree)
-    found = sorted((line, value, rule) for (line, value), rule in visitor.found.items())
-    return found, sorted(visitor.unresolved)
+    hits = sorted(visitor.found.values(), key=lambda h: (h.line, h.id))
+    return hits, sorted(visitor.unresolved)
 
 
-def scan_notebook(source: str):
-    """Return ([(cell, line, id, rule)], [(cell, line)], failed cell count)."""
+def scan_notebook(source: str, modules=None, relative=""):
+    """Return ([(cell, Hit)], [(cell, line)], failed cell count)."""
     found, unresolved, failed = [], [], 0
-    cells = json.loads(source).get("cells", [])
-    for number, cell in enumerate(cells):
+    for number, cell in enumerate(json.loads(source).get("cells", [])):
         if cell.get("cell_type") != "code":
             continue
         code = cell.get("source", "")
@@ -334,23 +405,10 @@ def scan_notebook(source: str):
         if first and first[0].startswith("%%") and first[0] not in PYTHON_CELL_MAGICS:
             continue  # a shell, HTML or file-writing cell
         try:
-            hits, runtime = scan_python(strip_magics(code))
+            hits, runtime = scan_tree(parse(strip_magics(code)), modules, relative)
         except (SyntaxError, ValueError, RecursionError):
             failed += 1
             continue
-        found += [(number, *hit) for hit in hits]
+        found += [(number, hit) for hit in hits]
         unresolved += [(number, line) for line in runtime]
     return found, unresolved, failed
-
-
-YAML_PAIR = re.compile(r"""^\s*(?:-\s+)?["']?([\w.-]+)["']?\s*:\s*["']?([^\s"'#]+)["']?\s*(?:#.*)?$""")
-
-
-def scan_yaml(source: str):
-    """Return [(line, id, rule)] for 'model-like key: org/name' lines."""
-    found = []
-    for number, line in enumerate(source.split("\n"), 1):
-        match = YAML_PAIR.match(line.rstrip("\r"))
-        if match and is_model_key(match[1].split(".")[-1]) and is_repo_id(match[2]):
-            found.append((number, match[2], "yaml.key"))
-    return found

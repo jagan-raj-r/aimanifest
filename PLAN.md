@@ -1,7 +1,7 @@
 # AI Manifest: build and release plan
 
 **Tagline:** Know what AI is inside your code.
-**Status:** M1 done (Hugging Face detector, terminal and minimal CycloneDX output). M0 keys still await human review. Next: M2.
+**Status:** M2 done (hosted models, shell scripts, weight files, providers, imported constants). Benchmark targets met, but the detector was built against those keys: an unseen-repository test and human review of the keys are still open. Next: M3.
 
 ## 1. Goal
 
@@ -25,7 +25,7 @@ No config, account or API key required.
 
 | Area | Included |
 |---|---|
-| Detect | Hugging Face model IDs (Python, notebooks, YAML), hosted model names (OpenAI, Anthropic, Google), local weight files |
+| Detect | Hugging Face model IDs and hosted model names (Python, notebooks, YAML), model downloads in shell scripts, local weight files |
 | Enrich | License, commit SHA and base model from Hugging Face; weights are never downloaded |
 | Check | Unpinned revision or model alias; missing or restricted license; pickle-based weights; `trust_remote_code=True` |
 | Output | Terminal table, CycloneDX 1.6 JSON |

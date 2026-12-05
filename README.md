@@ -2,7 +2,7 @@
 
 Know what AI is inside your code.
 
-**Status: early development.** The current version finds Hugging Face style model IDs only. It is not yet published to PyPI.
+**Status: early development.** The current version lists models. It does not report licenses or risks yet, and is not published to PyPI.
 
 AI Manifest will be an open-source CLI that lists the AI models in a codebase: where each is used, its license, whether it is pinned, and a few clear risks.
 
@@ -18,9 +18,20 @@ aimanifest scan path/to/project
 aimanifest scan path/to/project --format cyclonedx -o aibom.json
 ```
 
-It reads `.py`, `.ipynb` and `.yaml` files, skips test files unless you pass `--include-tests`, and never imports or runs the scanned code.
+## What it finds
 
-**Not yet covered:** hosted models such as `gpt-4o`, weight files, shell scripts, licenses and risk checks.
+| Source | What is reported |
+|---|---|
+| Python and notebooks | Hugging Face style names and hosted models (OpenAI, Anthropic, Google, AWS Bedrock and others), including names held in variables or imported constants |
+| YAML | Model settings such as `model: gpt-4o` |
+| Shell scripts | Model downloads and obvious model settings |
+| Weight files | Listed by name and size, never opened |
+
+Test files are skipped unless you pass `--include-tests`. The scanned code is parsed, never imported or run.
+
+The provider column is inferred from naming. `hf-style` names are not yet confirmed against any registry.
+
+**Limits:** names decided at run time are counted but not identified. Only Python, notebooks, YAML and shell scripts are read.
 
 Run the tests with `python -m unittest discover -s tests`.
 
