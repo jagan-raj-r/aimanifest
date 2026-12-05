@@ -68,6 +68,53 @@ class ScanTest(unittest.TestCase):
             {"cell_type": "code", "source": ["!pip install x\n", 'model_id = "org/in-notebook"']}]}))
         self.assertEqual(self.ids(), ["org/in-notebook"])
 
+    def test_variables_passed_to_loaders_are_followed(self):
+        write(self.root, "v.py", '''
+model_id = "gpt2-large"
+GPT2LMHeadModel.from_pretrained(model_id)
+
+def load():
+    name = "org/dolly"
+    AutoConfig.from_pretrained(name)
+    pipeline("text-generation", model=name)
+
+class Wrapper:
+    def __init__(self):
+        self.checkpoint = "org/on-self"
+    def go(self):
+        return AutoModel.from_pretrained(self.checkpoint)
+''')
+        result = scan(self.root)
+        self.assertEqual([c.id for c in result.components], ["gpt2-large", "org/dolly", "org/on-self"])
+        self.assertEqual([e.line for e in result.components[1].evidence], [7, 8])
+        self.assertEqual(result.unresolved, [])
+
+    def test_runtime_values_stay_unresolved(self):
+        write(self.root, "r.py", '''
+name = "module-level-model"
+
+def by_argument(name):
+    AutoModel.from_pretrained(name)
+
+def by_default(path="org/default-model"):
+    AutoModel.from_pretrained(path)
+
+def by_environment():
+    chosen = os.getenv("M", "org/fallback")
+    AutoModel.from_pretrained(chosen)
+
+def by_loop(names):
+    for item in names:
+        AutoModel.from_pretrained(item)
+
+AutoModel.from_pretrained(args.model)
+AutoModel.from_pretrained(os.environ["M"])
+''')
+        result = scan(self.root)
+        # defaults are reported, but the load is still marked as decided at runtime
+        self.assertEqual([c.id for c in result.components], ["org/default-model", "org/fallback"])
+        self.assertEqual([e.line for e in result.unresolved], [5, 8, 12, 16, 18, 19])
+
     def test_datasets_and_mocks_are_not_models(self):
         write(self.root, "d.py", '''
 snapshot_download(repo_id="org/a-dataset", repo_type="dataset")

@@ -86,17 +86,146 @@ def _literals(node):
             yield from _literals(node.args[1])
 
 
+def _is_fixed(node) -> bool:
+    """True when the code alone decides the value: a string, or a choice between strings."""
+    if _text(node) is not None:
+        return True
+    if isinstance(node, ast.IfExp):
+        return _is_fixed(node.body) and _is_fixed(node.orelse)
+    if isinstance(node, ast.BoolOp):
+        return all(_is_fixed(v) for v in node.values)
+    return False
+
+
+class _Binding:
+    """What the code assigns to one variable."""
+
+    def __init__(self):
+        self.literals = []
+        self.runtime = False  # it can also hold a value that is not written in the code
+
+    def add(self, value):
+        if isinstance(value, ast.Constant) and value.value is None:
+            return  # an empty placeholder
+        if value is not None:
+            self.literals += list(_literals(value))
+        if value is None or not _is_fixed(value):
+            self.runtime = True
+
+
+_FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
+_SCOPES = (*_FUNCTIONS, ast.ClassDef, ast.Lambda)
+
+
+def _walk_scope(nodes):
+    """All nodes belonging to one scope, without entering nested functions or classes."""
+    pending = list(nodes)
+    while pending:
+        node = pending.pop()
+        yield node
+        if not isinstance(node, _SCOPES):
+            pending.extend(ast.iter_child_nodes(node))
+
+
+def _bindings(body, arguments=None):
+    """Map each variable assigned in a scope to its _Binding."""
+    found = {}
+
+    def bind(name, value):
+        found.setdefault(name, _Binding()).add(value)
+
+    if arguments is not None:
+        positional = arguments.posonlyargs + arguments.args
+        defaults = [None] * (len(positional) - len(arguments.defaults)) + list(arguments.defaults)
+        every = list(zip(positional, defaults)) + list(zip(arguments.kwonlyargs, arguments.kw_defaults))
+        every += [(a, None) for a in (arguments.vararg, arguments.kwarg) if a is not None]
+        for arg, default in every:
+            bind(arg.arg, None)  # the caller can pass anything
+            if default is not None:
+                bind(arg.arg, default)
+    explicit = set()  # ids of Name nodes already handled
+    for node in _walk_scope(body):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    explicit.add(id(target))
+                    bind(target.id, node.value)
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            explicit.add(id(node.target))
+            if node.value is not None:
+                bind(node.target.id, node.value)
+    for node in _walk_scope(body):
+        # loops, unpacking, += and the like
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store) and id(node) not in explicit:
+            bind(node.id, None)
+    return found
+
+
+def _attribute_bindings(cls: ast.ClassDef):
+    """What `self.x` can hold: class fields plus assignments to self.x in the class's methods."""
+    found = _bindings(cls.body)
+    for method in (n for n in cls.body if isinstance(n, _FUNCTIONS)):
+        for node in _walk_scope(method.body):
+            if not isinstance(node, (ast.Assign, ast.AnnAssign)) or node.value is None:
+                continue
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
+                if (isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name)
+                        and target.value.id == "self"):
+                    found.setdefault(target.attr, _Binding()).add(node.value)
+    return found
+
+
 class _Visitor(ast.NodeVisitor):
     def __init__(self):
         self.found = {}          # (line, id) -> rule
         self.unresolved = set()  # lines
         self.functions = []
+        self.scopes = []         # variable bindings, outermost first
+        self.attributes = []     # self.x bindings of the enclosing classes
+
+    def accept(self, value, line, rule, bare):
+        value = value.strip()
+        if is_repo_id(value) or (bare and BARE_ID.fullmatch(value) and "." not in value[-6:]
+                                 and value.lower() not in NOT_ORGS):
+            self.found.setdefault((line, value), rule)
+            return True
+        return False
 
     def take(self, node, rule, bare=False):
         for literal in _literals(node):
-            value = literal.value.strip()
-            if is_repo_id(value) or (bare and BARE_ID.fullmatch(value) and "." not in value[-6:]):
-                self.found.setdefault((literal.lineno, value), rule)
+            self.accept(literal.value, literal.lineno, rule, bare)
+
+    def lookup(self, node):
+        if isinstance(node, ast.Name):
+            return next((s[node.id] for s in reversed(self.scopes) if node.id in s), None)
+        if (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+                and node.value.id == "self" and self.attributes):
+            return self.attributes[-1].get(node.attr)
+        return None
+
+    def load(self, node, rule):
+        """Handle the argument that names the model in a loader call."""
+        binding = self.lookup(node)
+        if binding is not None:
+            # report the line where the model is loaded
+            hits = [self.accept(x.value, node.lineno, f"{rule}.variable", True) for x in binding.literals]
+            if binding.runtime or not any(hits):
+                self.unresolved.add(node.lineno)
+            return
+        self.take(node, rule, bare=True)
+        if not _is_fixed(node):
+            self.unresolved.add(node.lineno)
+
+    def visit_Module(self, node):
+        self.scopes.append(_bindings(node.body))
+        self.generic_visit(node)
+        self.scopes.pop()
+
+    def visit_ClassDef(self, node):
+        self.attributes.append(_attribute_bindings(node))
+        self.generic_visit(node)
+        self.attributes.pop()
 
     def visit_Call(self, node):
         if any(kw.arg == "repo_type" and _text(kw.value) in NOT_MODEL_REPOS for kw in node.keywords):
@@ -108,12 +237,13 @@ class _Visitor(ast.NodeVisitor):
             target = node.args[0] if node.args else next(
                 (kw.value for kw in node.keywords if kw.arg in keys), None)
             if target is not None:
-                self.take(target, f"hf.{func}", bare=True)
-                if isinstance(target, (ast.Name, ast.Attribute, ast.Subscript)):
-                    self.unresolved.add(node.lineno)
+                self.load(target, f"hf.{func}")
         if func == "pipeline":
             for kw in node.keywords:
-                if kw.arg in {"model", "tokenizer"}:
+                # `tokenizer=` is often an object that was loaded earlier, so only follow `model=`
+                if kw.arg == "model":
+                    self.load(kw.value, "hf.pipeline")
+                elif kw.arg == "tokenizer":
                     self.take(kw.value, "hf.pipeline", bare=True)
         if func == "add_argument" and node.args and is_model_key(_text(node.args[0]) or ""):
             for kw in node.keywords:
@@ -152,7 +282,9 @@ class _Visitor(ast.NodeVisitor):
             if is_model_key(arg.arg):
                 self.take(default, "python.parameter-default")
         self.functions.append(node.name)
+        self.scopes.append(_bindings(node.body, node.args))
         self.generic_visit(node)
+        self.scopes.pop()
         self.functions.pop()
 
     visit_AsyncFunctionDef = visit_FunctionDef
