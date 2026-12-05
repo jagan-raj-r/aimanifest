@@ -1,0 +1,108 @@
+{
+  "repo": "microsoft__semantic-kernel",
+  "url": "https://github.com/microsoft/semantic-kernel",
+  "scope": [
+    "python/samples/concepts/setup",
+    "python/samples/concepts/memory",
+    "python/semantic_kernel/connectors/ai/hugging_face",
+    "python/semantic_kernel/connectors/ai/nvidia"
+  ],
+  "required": [
+    {
+      "id": "gpt-4o",
+      "aliases": [],
+      "v01": true,
+      "note": "",
+      "locations": [
+        "python/samples/concepts/setup/openai_env_setup.py:48"
+      ]
+    },
+    {
+      "id": "text-embedding-3-small",
+      "aliases": [],
+      "v01": true,
+      "note": "",
+      "locations": [
+        "python/samples/concepts/memory/memory_with_pandas.py:23"
+      ]
+    },
+    {
+      "id": "text-embedding-3-large",
+      "aliases": [],
+      "v01": true,
+      "note": "",
+      "locations": [
+        "python/samples/concepts/setup/text_embedding_services.py:75",
+        "python/samples/concepts/setup/text_embedding_services.py:102"
+      ]
+    },
+    {
+      "id": "amazon.titan-text-premier-v1:0",
+      "aliases": [],
+      "v01": true,
+      "note": "",
+      "locations": [
+        "python/samples/concepts/setup/text_completion_services.py:94"
+      ]
+    },
+    {
+      "id": "amazon.titan-embed-text-v2:0",
+      "aliases": [],
+      "v01": true,
+      "note": "",
+      "locations": [
+        "python/samples/concepts/setup/text_embedding_services.py:165"
+      ]
+    },
+    {
+      "id": "HuggingFaceM4/tiny-random-LlamaForCausalLM",
+      "aliases": [
+        "tiny-random-LlamaForCausalLM"
+      ],
+      "v01": true,
+      "note": "",
+      "locations": [
+        "python/samples/concepts/setup/text_completion_services.py:154"
+      ]
+    },
+    {
+      "id": "sentence-transformers/all-MiniLM-L6-v2",
+      "aliases": [
+        "all-MiniLM-L6-v2"
+      ],
+      "v01": true,
+      "note": "",
+      "locations": [
+        "python/samples/concepts/setup/text_embedding_services.py:194"
+      ]
+    },
+    {
+      "id": "meta/llama-3.1-8b-instruct",
+      "aliases": [
+        "llama-3.1-8b-instruct"
+      ],
+      "v01": true,
+      "note": "",
+      "locations": [
+        "python/semantic_kernel/connectors/ai/nvidia/services/nvidia_chat_completion.py:48"
+      ]
+    },
+    {
+      "id": "nvidia/nv-embedqa-e5-v5",
+      "aliases": [
+        "nv-embedqa-e5-v5"
+      ],
+      "v01": true,
+      "note": "",
+      "locations": [
+        "python/semantic_kernel/connectors/ai/nvidia/services/nvidia_text_embedding.py:71"
+      ]
+    }
+  ],
+  "optional": [
+    "id",
+    "phi4mm"
+  ],
+  "commit": "aa46eddff989c13fba70c15e0ae8715b75f3fe8d",
+  "files_in_scope": 28
+}

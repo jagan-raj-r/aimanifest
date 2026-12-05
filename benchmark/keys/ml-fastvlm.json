@@ -1,0 +1,165 @@
+{
+  "repo": "apple__ml-fastvlm",
+  "url": "https://github.com/apple/ml-fastvlm",
+  "scope": [
+    "."
+  ],
+  "required": [
+    {
+      "id": "facebook/opt-350m",
+      "aliases": [
+        "opt-350m"
+      ],
+      "v01": true,
+      "note": "",
+      "locations": [
+        "llava/serve/cli.py:115",
+        "llava/serve/model_worker.py:260",
+        "llava/serve/test_message.py:56"
+      ]
+    },
+    {
+      "id": "facebook/opt-125m",
+      "aliases": [
+        "opt-125m"
+      ],
+      "v01": true,
+      "note": "",
+      "locations": [
+        "llava/train/train.py:55",
+        "llava/train/train_qwen.py:55"
+      ]
+    },
+    {
+      "id": "llava-fastvithd_0.5b_stage2",
+      "aliases": [
+        "llava-fastvithd_0.5b_stage2.zip"
+      ],
+      "v01": false,
+      "note": "downloaded by shell script",
+      "locations": [
+        "get_models.sh:8",
+        "get_models.sh:17",
+        "get_models.sh:25"
+      ]
+    },
+    {
+      "id": "llava-fastvithd_0.5b_stage3",
+      "aliases": [
+        "llava-fastvithd_0.5b_stage3.zip"
+      ],
+      "v01": false,
+      "note": "downloaded by shell script",
+      "locations": [
+        "get_models.sh:9",
+        "get_models.sh:18",
+        "get_models.sh:26"
+      ]
+    },
+    {
+      "id": "llava-fastvithd_1.5b_stage2",
+      "aliases": [
+        "llava-fastvithd_1.5b_stage2.zip"
+      ],
+      "v01": false,
+      "note": "downloaded by shell script",
+      "locations": [
+        "get_models.sh:10",
+        "get_models.sh:19",
+        "get_models.sh:27"
+      ]
+    },
+    {
+      "id": "llava-fastvithd_1.5b_stage3",
+      "aliases": [
+        "llava-fastvithd_1.5b_stage3.zip"
+      ],
+      "v01": false,
+      "note": "downloaded by shell script",
+      "locations": [
+        "get_models.sh:11",
+        "get_models.sh:20",
+        "get_models.sh:28"
+      ]
+    },
+    {
+      "id": "llava-fastvithd_7b_stage2",
+      "aliases": [
+        "llava-fastvithd_7b_stage2.zip"
+      ],
+      "v01": false,
+      "note": "downloaded by shell script",
+      "locations": [
+        "get_models.sh:12",
+        "get_models.sh:21",
+        "get_models.sh:29"
+      ]
+    },
+    {
+      "id": "llava-fastvithd_7b_stage3",
+      "aliases": [
+        "llava-fastvithd_7b_stage3.zip"
+      ],
+      "v01": false,
+      "note": "downloaded by shell script",
+      "locations": [
+        "get_models.sh:13",
+        "get_models.sh:22",
+        "get_models.sh:30"
+      ]
+    },
+    {
+      "id": "llava-fastvithd_0.5b_stage3_llm.fp16",
+      "aliases": [
+        "llava-fastvithd_0.5b_stage3_llm.fp16.zip"
+      ],
+      "v01": false,
+      "note": "downloaded by shell script",
+      "locations": [
+        "app/get_pretrained_mlx_model.sh:58"
+      ]
+    },
+    {
+      "id": "llava-fastvithd_1.5b_stage3_llm.int8",
+      "aliases": [
+        "llava-fastvithd_1.5b_stage3_llm.int8.zip"
+      ],
+      "v01": false,
+      "note": "downloaded by shell script",
+      "locations": [
+        "app/get_pretrained_mlx_model.sh:59"
+      ]
+    },
+    {
+      "id": "llava-fastvithd_7b_stage3_llm.int4",
+      "aliases": [
+        "llava-fastvithd_7b_stage3_llm.int4.zip"
+      ],
+      "v01": false,
+      "note": "downloaded by shell script",
+      "locations": [
+        "app/get_pretrained_mlx_model.sh:60"
+      ]
+    }
+  ],
+  "optional": [
+    "./llava-v1.5-13b",
+    "llava-v1.5-13b",
+    "llava-v1.6-34b",
+    "v1.6-34b",
+    "vicuna-13b",
+    "koala-13b",
+    "fastvithd",
+    "fastvit_t",
+    "fastvit_s",
+    "fastvit_m",
+    "mobileclip_l",
+    "base",
+    "fastvithd.pt",
+    "fastvithd.mlpackage",
+    "mm_projector.bin",
+    "non_lora_trainables.bin"
+  ],
+  "commit": "6f7b13179bbc81e6aa7d921bc7c6335c43904778",
+  "files_in_scope": 46
+}

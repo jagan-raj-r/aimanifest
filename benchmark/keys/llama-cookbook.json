@@ -1,0 +1,186 @@
+{
+  "repo": "meta-llama__llama-cookbook",
+  "url": "https://github.com/meta-llama/llama-cookbook",
+  "scope": [
+    "3p-integrations/groq",
+    "src/llama_cookbook"
+  ],
+  "required": [
+    {
+      "id": "llama3-8b-8192",
+      "aliases": [],
+      "v01": true,
+      "note": "",
+      "locations": [
+        "3p-integrations/groq/groq-api-cookbook/json-mode-social-determinants-of-health/SDOH-Json-mode.ipynb:cell13:3",
+        "3p-integrations/groq/groq-api-cookbook/json-mode-social-determinants-of-health/SDOH-Json-mode.ipynb:cell16:3",
+        "3p-integrations/groq/groq-api-cookbook/rag-langchain-presidential-speeches/rag-langchain-presidential-speeches.ipynb:cell6:5",
+        "3p-integrations/groq/groq-example-templates/conversational-chatbot-langchain/main.py:23",
+        "3p-integrations/groq/groq-example-templates/crewai-agents/main.py:31",
+        "3p-integrations/groq/groq-example-templates/llamachat-conversational-chatbot-with-llamaIndex/main.py:4",
+        "3p-integrations/groq/groq-example-templates/presidential-speeches-rag-with-pinecone/main.py:77",
+        "3p-integrations/groq/groq-example-templates/verified-sql-function-calling/main.py:60",
+        "3p-integrations/groq/llama3_cookbook_groq.ipynb:cell6:3",
+        "3p-integrations/groq/llama3_cookbook_groq.ipynb:cell47:14",
+        "3p-integrations/groq/llama3_cookbook_groq.ipynb:cell55:3"
+      ]
+    },
+    {
+      "id": "llama3-70b-8192",
+      "aliases": [],
+      "v01": true,
+      "note": "",
+      "locations": [
+        "3p-integrations/groq/groq-api-cookbook/function-calling-101-ecommerce/Function-Calling-101-Ecommerce.ipynb:cell13:13",
+        "3p-integrations/groq/groq-api-cookbook/json-mode-function-calling-for-sql/json-mode-function-calling-for-sql.ipynb:cell5:2",
+        "3p-integrations/groq/groq-api-cookbook/llama3-stock-market-function-calling/llama3-stock-market-function-calling.ipynb:cell5:1",
+        "3p-integrations/groq/groq-api-cookbook/parallel-tool-use/parallel-tool-use.ipynb:cell6:2",
+        "3p-integrations/groq/groq-example-templates/groq-quickstart-conversational-chatbot/main.py:28",
+        "3p-integrations/groq/groq-example-templates/groqing-the-stock-market-function-calling-llama3/main.py:127",
+        "3p-integrations/groq/groq-example-templates/text-to-sql-json-mode/main.py:94",
+        "3p-integrations/groq/llama3_cookbook_groq.ipynb:cell6:4",
+        "3p-integrations/groq/llama3_cookbook_groq.ipynb:cell55:4"
+      ]
+    },
+    {
+      "id": "sentence-transformers/all-MiniLM-L6-v2",
+      "aliases": [
+        "all-MiniLM-L6-v2"
+      ],
+      "v01": true,
+      "note": "",
+      "locations": [
+        "3p-integrations/groq/groq-api-cookbook/rag-langchain-presidential-speeches/rag-langchain-presidential-speeches.ipynb:cell13:1",
+        "3p-integrations/groq/groq-api-cookbook/rag-langchain-presidential-speeches/rag-langchain-presidential-speeches.ipynb:cell17:2",
+        "3p-integrations/groq/groq-example-templates/presidential-speeches-rag-with-pinecone/main.py:79"
+      ]
+    },
+    {
+      "id": "BAAI/bge-small-en-v1.5",
+      "aliases": [
+        "bge-small-en-v1.5"
+      ],
+      "v01": true,
+      "note": "",
+      "locations": [
+        "3p-integrations/groq/llama3_cookbook_groq.ipynb:cell8:3"
+      ]
+    },
+    {
+      "id": "gpt-3.5-turbo",
+      "aliases": [],
+      "v01": true,
+      "note": "",
+      "locations": [
+        "src/llama_cookbook/inference/llm.py:124"
+      ]
+    },
+    {
+      "id": "gpt-4",
+      "aliases": [],
+      "v01": true,
+      "note": "",
+      "locations": [
+        "src/llama_cookbook/inference/llm.py:124"
+      ]
+    },
+    {
+      "id": "meta-llama/Llama-2-7b-chat-hf",
+      "aliases": [
+        "Llama-2-7b-chat-hf"
+      ],
+      "v01": true,
+      "note": "",
+      "locations": [
+        "src/llama_cookbook/inference/llm.py:153"
+      ]
+    },
+    {
+      "id": "meta-llama/Llama-2-13b-chat-hf",
+      "aliases": [
+        "Llama-2-13b-chat-hf"
+      ],
+      "v01": true,
+      "note": "",
+      "locations": [
+        "src/llama_cookbook/inference/llm.py:154"
+      ]
+    },
+    {
+      "id": "meta-llama/Llama-2-70b-chat-hf",
+      "aliases": [
+        "Llama-2-70b-chat-hf"
+      ],
+      "v01": true,
+      "note": "",
+      "locations": [
+        "src/llama_cookbook/inference/llm.py:155"
+      ]
+    },
+    {
+      "id": "codellama/CodeLlama-34b-Instruct-hf",
+      "aliases": [
+        "CodeLlama-34b-Instruct-hf"
+      ],
+      "v01": true,
+      "note": "",
+      "locations": [
+        "src/llama_cookbook/inference/llm.py:156"
+      ]
+    },
+    {
+      "id": "mistralai/Mistral-7B-Instruct-v0.1",
+      "aliases": [
+        "Mistral-7B-Instruct-v0.1"
+      ],
+      "v01": true,
+      "note": "",
+      "locations": [
+        "src/llama_cookbook/inference/llm.py:157"
+      ]
+    },
+    {
+      "id": "HuggingFaceH4/zephyr-7b-beta",
+      "aliases": [
+        "zephyr-7b-beta"
+      ],
+      "v01": true,
+      "note": "",
+      "locations": [
+        "src/llama_cookbook/inference/llm.py:158"
+      ]
+    },
+    {
+      "id": "meta-llama/Llama-Guard-3-8B",
+      "aliases": [
+        "Llama-Guard-3-8B"
+      ],
+      "v01": true,
+      "note": "",
+      "locations": [
+        "src/llama_cookbook/inference/safety_utils.py:163"
+      ]
+    },
+    {
+      "id": "Salesforce/safety-flan-t5-base",
+      "aliases": [
+        "safety-flan-t5-base"
+      ],
+      "v01": true,
+      "note": "",
+      "locations": [
+        "src/llama_cookbook/inference/safety_utils.py:49",
+        "src/llama_cookbook/inference/safety_utils.py:50",
+        "src/llama_cookbook/inference/safety_utils.py:51"
+      ]
+    }
+  ],
+  "optional": [
+    "/home/ubuntu/LG3-interim-hf-weights",
+    "PATH/to/Model",
+    "model.pt",
+    "consolidated.*.pth"
+  ],
+  "commit": "2f22a9eb030f92d0e99227e57e9a1123af1f9532",
+  "files_in_scope": 69
+}
