@@ -53,7 +53,8 @@ _HOSTED = [(provider, re.compile(pattern)) for provider, pattern in (
 # "provider/model" routing prefixes used by libraries such as LiteLLM
 _ROUTES = {"anthropic": "anthropic", "gemini": "google", "vertex_ai": "google", "xai": "xai",
            "ollama": "ollama", "ollama_chat": "ollama", "groq": "groq", "azure": "azure",
-           "bedrock": "aws-bedrock", "apigee": "apigee", "mistral": "mistral"}
+           "bedrock": "aws-bedrock", "apigee": "apigee", "mistral": "mistral",
+           "openrouter": "openrouter", "together_ai": "together"}
 
 
 def hosted_provider(value: str) -> str | None:

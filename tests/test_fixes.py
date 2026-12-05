@@ -112,6 +112,12 @@ models = [{"model_name": "model-group-1", "litellm_params": {"model": "gpt-4o-mi
         self.assertEqual(self.models(), [("openai", "gpt-4o"), ("openai", "gpt-4o-mini"),
                                          ("mistral", "mistral-small-latest")])
 
+    def test_openrouter_and_together_routes(self):
+        write(self.root, "a.py", 'model = "openrouter/meta-llama/llama-3.1-70b-instruct:free"\n')
+        write(self.root, "b.yaml", "model: together_ai/meta-llama/Llama-3.3-70B-Instruct-Turbo\n")
+        self.assertEqual(self.models(), [("openrouter", "meta-llama/llama-3.1-70b-instruct:free"),
+                                         ("together", "meta-llama/Llama-3.3-70B-Instruct-Turbo")])
+
 
 if __name__ == "__main__":
     unittest.main()
