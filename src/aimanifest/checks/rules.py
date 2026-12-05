@@ -25,7 +25,19 @@ RULES = {
     "pickle-weights": (
         "pickle-based weight files can run code when loaded",
         "use safetensors where possible, and load only files from a source you trust"),
+    "noncommercial-license": (
+        "the declared license restricts commercial use",
+        "read the license, then get permission or choose another model if your use is commercial"),
+    "no-license": (
+        "the author declares no license on Hugging Face, so your right to use the model is unclear",
+        "check the model page and its files for terms, or ask the author"),
 }
 
 # weight formats built on Python pickle
 PICKLE_SUFFIXES = (".pt", ".pth", ".ckpt", ".bin", ".nemo")
+
+
+def order(finding):
+    """Sort key: most severe first, then by rule and place."""
+    e = finding.evidence
+    return (-SEVERITIES.index(finding.severity), finding.rule, e.file, e.cell or 0, e.line, finding.model or "")

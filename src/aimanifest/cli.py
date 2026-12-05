@@ -9,6 +9,7 @@ from pathlib import Path
 from . import __version__
 from .checks.rules import SEVERITIES
 from .core.scanner import scan
+from .enrich import huggingface
 from .output import cyclonedx, terminal
 
 
@@ -24,6 +25,8 @@ def main(argv=None) -> int:
     command.add_argument("-v", "--verbose", action="store_true", help="show every location")
     command.add_argument("--fail-on", choices=SEVERITIES,
                          help="exit with code 1 if a risk of this severity or higher is found")
+    command.add_argument("--online", action="store_true",
+                         help="ask huggingface.co for licenses and versions (sends it the model names)")
     args = parser.parse_args(argv)
 
     root = Path(args.path)
@@ -32,6 +35,8 @@ def main(argv=None) -> int:
         return 2
     try:
         result = scan(root, include_tests=args.include_tests)
+        if args.online:
+            huggingface.enrich(result)
         text = (cyclonedx.render(result) if args.format == "cyclonedx"
                 else terminal.render(result, args.verbose))
         if args.output:

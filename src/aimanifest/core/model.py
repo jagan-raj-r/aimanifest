@@ -25,6 +25,7 @@ class Component:
     id: str
     provider: str
     evidence: list[Evidence] = field(default_factory=list)
+    info: dict | None = None   # details from an online lookup
 
 
 @dataclass
@@ -52,3 +53,4 @@ class ScanResult:
     files_scanned: int
     findings: list[Finding] = field(default_factory=list)
     list_note: str | None = None   # how current the retirement list is
+    online_note: str | None = None # what the online lookup found; None when it was not run

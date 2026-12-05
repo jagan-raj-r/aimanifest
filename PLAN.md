@@ -1,7 +1,7 @@
 # AI Manifest: build and release plan
 
 **Tagline:** Know what AI is inside your code.
-**Status:** M2 done. Order changed after M2: offline risk checks first (in progress), then license lookup for Hugging Face names (opt-in with `--online`), then mapping hosted open models to their originals, then validated CycloneDX output and release. Human review of the answer keys is still open.
+**Status:** M2 done. Offline risk checks, hosted-model retirement checks and license lookup (opt-in with `--online`, standard library only) are built. Before the 0.1 preview: validate the CycloneDX output, test on an unseen repository, publish to PyPI. Mapping hosted open models to their originals comes after 0.1. Human review of the answer keys is still open.
 
 ## 1. Goal
 

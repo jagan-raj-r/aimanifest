@@ -2,7 +2,7 @@
 
 Know what AI is inside your code.
 
-**Status: early development.** The current version lists models and a first set of risks. It does not report licenses yet, and is not published to PyPI.
+**Status: early development.** The current version lists models, a first set of risks and, with `--online`, Hugging Face licenses. It is not published to PyPI.
 
 AI Manifest will be an open-source CLI that lists the AI models in a codebase: where each is used, its license, whether it is pinned, and a few clear risks.
 
@@ -29,7 +29,7 @@ aimanifest scan path/to/project --format cyclonedx -o aibom.json
 
 ## Risk checks
 
-All checks run offline.
+All checks except the two license rules run offline. The license rules read only the license name, so other restrictive terms are not flagged.
 
 | Rule | Severity | What it flags |
 |---|---|---|
@@ -40,6 +40,8 @@ All checks run offline.
 | `deprecated-model` | medium (high within 30 days) | A hosted model with an announced retirement |
 | `redirected-model` | medium | A name the provider now answers with a different model |
 | `floating-model` | medium | A hosted `-latest` name |
+| `noncommercial-license` | medium | With `--online`: a declared license that restricts commercial use, such as `cc-by-nc-4.0` |
+| `no-license` | medium | With `--online`: a Hugging Face model with no declared license |
 
 Add `--fail-on high` or `--fail-on medium` to exit with code 1 in CI.
 
@@ -47,11 +49,21 @@ Retirement dates come from the official OpenAI, Anthropic and Google Gemini API 
 
 A value decided at run time, such as `trust_remote_code=args.trust`, is not flagged. NeMo loaders are not asked for a revision because they do not take one. A local folder passed to a loader by a plain name can be mistaken for an unpinned model.
 
+## Licenses and versions
+
+```
+aimanifest scan path/to/project --online
+```
+
+For `hf-style` names this adds the declared license, whether access is gated, the current commit SHA and the declared base model. A normal scan makes no network calls. With `--online`, the model names (including any private ones in your code) are sent to huggingface.co; code, file paths and tokens are not. No weights are downloaded. Answers are cached for 7 days (set `AIMANIFEST_CACHE_DIR` to move the cache), and a network failure leaves names marked `not checked`.
+
+Licenses are what the model's author declared, not legal advice. The version shown is the current one, which is not necessarily what an unpinned load received earlier. Hosted models are not looked up, and gated or private models you could only see with a token show only what is public.
+
 ## What is scanned
 
 Test files are skipped unless you pass `--include-tests`. The scanned code is parsed, never imported or run.
 
-The provider column is inferred from naming. `hf-style` names are not yet confirmed against any registry.
+The provider column is inferred from naming. `hf-style` names are confirmed against Hugging Face only with `--online`.
 
 Comments are not scanned. Notebook outputs are discarded while reading, so large notebooks are covered. An unfamiliar model name is reported, with provider `unknown`, only where a setting such as `MODEL_ID` or `model=` makes its meaning clear.
 

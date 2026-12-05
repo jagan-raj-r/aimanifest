@@ -1,8 +1,9 @@
-"""Minimal CycloneDX 1.6 JSON. Licenses and hashes come in later milestones."""
+"""Minimal CycloneDX 1.6 JSON. Hashes and schema validation come in later milestones."""
 import json
+from urllib.parse import quote
 
 from .. import __version__
-from ..core.model import Evidence, Finding, ScanResult
+from ..core.model import Component, Evidence, Finding, ScanResult
 
 
 def _occurrence(e: Evidence) -> dict:
@@ -26,6 +27,24 @@ def _risk(finding: Finding) -> str:
                        "modelChosenAtRunTime": finding.runtime, "note": finding.note})
 
 
+def _add_info(entry: dict, component: Component):
+    """Details from the online lookup, when it was run."""
+    info = component.info
+    if info is None:
+        return
+    entry["properties"].append({"name": "aimanifest:huggingface", "value": info["status"]})
+    if info["status"] != "found":
+        return
+    if info.get("sha"):
+        entry["version"] = info["sha"]  # the current version, not necessarily the one the code gets
+    if info.get("license"):
+        entry["licenses"] = [{"license": {"name": info["license"]}}]
+    entry["properties"].append({"name": "aimanifest:gated", "value": str(bool(info.get("gated"))).lower()})
+    entry["properties"] += [{"name": "aimanifest:base-model", "value": b} for b in info.get("baseModels", [])]
+    entry["externalReferences"] = [
+        {"type": "distribution", "url": "https://huggingface.co/" + quote(info.get("id") or component.id)}]
+
+
 def render(result: ScanResult) -> str:
     components = []
     for component in result.components:
@@ -36,6 +55,7 @@ def render(result: ScanResult) -> str:
             entry["group"] = group
         entry["properties"] = [{"name": "aimanifest:provider", "value": component.provider}]
         entry["evidence"] = {"occurrences": [_occurrence(e) for e in component.evidence]}
+        _add_info(entry, component)
         components.append(entry)
     for weight in result.weight_files:
         components.append({
