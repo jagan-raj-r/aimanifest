@@ -67,7 +67,7 @@ d = "x"; model = "gpt-4o"
                          f"org/good: current version {SHA}", "1 of 3 hf-style name(s) found"):
             self.assertIn(expected, shown)
         good = next(c for c in json.loads(cyclonedx.render(result))["components"] if c["name"] == "good")
-        self.assertEqual((good["version"], good["licenses"]), (SHA, [{"license": {"name": "mit"}}]))
+        self.assertEqual((good["version"], good["licenses"]), (SHA, [{"license": {"id": "MIT"}}]))
         # answers come from the cache; only the failed one is asked again
         self.asked.clear()
         huggingface.enrich(scan(self.root), ask=self.ask, path=self.cache, now=2000.0)

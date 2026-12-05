@@ -69,7 +69,18 @@ Comments are not scanned. Notebook outputs are discarded while reading, so large
 
 **Limits:** names decided at run time are counted but not identified. Only Python, notebooks, YAML and shell scripts are read.
 
-Run the tests with `python -m unittest discover -s tests`.
+## CycloneDX output
+
+`--format cyclonedx -o aibom.json` writes CycloneDX 1.6 JSON, tested against the official schema. Models are `machine-learning-model` components with their locations; with `--online` they also carry the license, current version and base model. Risks are `aimanifest:risk` properties on the component they affect, or on the document when no model is known. They are not listed as vulnerabilities. Use `-o` rather than `>` in Windows PowerShell, which would change the file's encoding.
+
+## Tests
+
+```
+pip install -e ".[dev]"
+python -m unittest discover -s tests
+```
+
+Without the `dev` extra the schema tests are skipped.
 
 ## Planned usage, once published to PyPI
 
