@@ -34,9 +34,19 @@ class WeightFile:
 
 
 @dataclass
+class Finding:
+    rule: str                  # a key of checks.rules.RULES
+    severity: str              # "high" or "medium"
+    evidence: Evidence
+    model: str | None = None   # when the code shows which model is affected
+    runtime: bool = False      # a model is loaded here, but its name is only known at run time
+
+
+@dataclass
 class ScanResult:
     components: list[Component]
     weight_files: list[WeightFile]
     unresolved: list[Evidence]     # model loads whose name is only known at runtime
     skipped: list[str]             # files that could not be read
     files_scanned: int
+    findings: list[Finding] = field(default_factory=list)

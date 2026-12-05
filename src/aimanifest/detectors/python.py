@@ -9,12 +9,15 @@ import warnings
 from dataclasses import dataclass
 
 from .names import API_URL, CLEAR_KEY, HOSTED_ONLY_KEYS, classify, hosted_provider, is_model_key, unfamiliar
-from .text import scan_shell
+from .text import remote_code_lines, scan_shell
 
 # calls whose first argument names a model
 LOADERS = {"from_pretrained", "SentenceTransformer", "CrossEncoder"}
 DOWNLOADERS = {"snapshot_download", "hf_hub_download"}
 NOT_MODEL_REPOS = {"dataset", "space"}
+# libraries whose loaders take no revision=, so asking for one would be wrong advice
+NO_REVISION_LIBRARIES = {"nemo"}
+COMMIT_SHA = re.compile(r"[0-9a-f]{40}")
 # notebook cells whose body is a shell script
 SHELL_CELL_MAGICS = {"%%bash", "%%sh", "%%shell", "%%script"}
 # notebook cell magics whose body is still Python
@@ -38,6 +41,13 @@ def _name_of(node) -> str:
     if isinstance(node, ast.Subscript):
         return _text(node.slice) or ""
     return ""
+
+
+def _root_name(node) -> str:
+    """`a` in a.b.c"""
+    while isinstance(node, ast.Attribute):
+        node = node.value
+    return node.id if isinstance(node, ast.Name) else ""
 
 
 def _text(node) -> str | None:
@@ -198,11 +208,13 @@ class Modules:
 
 
 class _Visitor(ast.NodeVisitor):
-    def __init__(self, modules, relative):
+    def __init__(self, modules, relative, no_revision=None):
         self.modules = modules
+        self.no_revision = set() if no_revision is None else no_revision  # names imported from such libraries
         self.relative = relative
         self.found = {}          # (line, provider, id) -> Hit
         self.unresolved = set()  # lines
+        self.issues = set()      # (line, rule, severity, model or None)
         self.functions = []
         self.scopes = []         # variable bindings, outermost first
         self.attributes = []     # self.x bindings of the enclosing classes
@@ -249,6 +261,51 @@ class _Visitor(ast.NodeVisitor):
         if not _is_fixed(node):
             self.unresolved.add(node.lineno)
 
+    def loaded_models(self, node):
+        """Hugging Face style names a loader argument can hold, as written in the code."""
+        if node is None:
+            return []
+        binding = self.lookup(node)
+        values = [v for v, _, _ in binding.values] if binding else [x.value for x in _literals(node)]
+        found = (classify(value, loader=True) for value in values)
+        return sorted({result[1] for result in found if result and result[0] == "hf-style"})
+
+    def pin_state(self, call) -> str:
+        """'pinned' to a commit, 'unpinned', or 'unknown' when only run time can tell."""
+        if any(kw.arg is None for kw in call.keywords):
+            return "unknown"  # **kwargs may carry a revision
+        value = next((kw.value for kw in call.keywords if kw.arg == "revision"), None)
+        if value is None or (isinstance(value, ast.Constant) and value.value is None):
+            return "unpinned"
+        if _text(value) is not None:
+            values = [_text(value)]
+        else:
+            binding = self.lookup(value)
+            if binding is None or binding.runtime or not binding.values:
+                return "unknown"
+            values = [v for v, _, _ in binding.values]
+        # branches and tags can be moved, so only a full commit SHA counts
+        return "pinned" if all(COMMIT_SHA.fullmatch(v) for v in values) else "unpinned"
+
+    def remote_code(self, name, value, line, models=(), pinned=False, runtime=False):
+        if name == "trust_remote_code" and isinstance(value, ast.Constant) and value.value is True:
+            for model in models or [None]:
+                self.issues.add((line, "remote-code", "medium" if pinned else "high", model, runtime))
+
+    def check_call(self, node, target):
+        """Risks visible in one call. `target` is the argument naming the model, for loader calls."""
+        models = self.loaded_models(target)
+        state = self.pin_state(node)
+        if state == "unpinned" and _root_name(node.func) not in self.no_revision:
+            for model in models:
+                self.issues.add((target.lineno, "unpinned-model", "medium", model, False))
+        runtime = False
+        if target is not None and not models:
+            binding = self.lookup(target)
+            runtime = binding.runtime if binding else not _is_fixed(target)
+        for kw in node.keywords:
+            self.remote_code(kw.arg, kw.value, kw.value.lineno, models, state == "pinned", runtime)
+
     def visit_Expr(self, node):
         if _text(node.value) is None:  # a bare string is a docstring or a comment
             self.generic_visit(node)
@@ -264,6 +321,8 @@ class _Visitor(ast.NodeVisitor):
         self.scopes.pop()
 
     def visit_ImportFrom(self, node):
+        if not node.level and (node.module or "").split(".")[0] in NO_REVISION_LIBRARIES:
+            self.no_revision.update(a.asname or a.name for a in node.names)
         if self.modules is None or not self.scopes:
             return
         source = self.modules.find(self.relative, node.module or "", node.level)
@@ -278,6 +337,9 @@ class _Visitor(ast.NodeVisitor):
                     self.imported[local] = module
 
     def visit_Import(self, node):
+        for alias in node.names:
+            if alias.name.split(".")[0] in NO_REVISION_LIBRARIES:
+                self.no_revision.add(alias.asname or alias.name.split(".")[0])
         if self.modules is None:
             return
         for alias in node.names:
@@ -296,6 +358,7 @@ class _Visitor(ast.NodeVisitor):
             return
         func = _name_of(node.func)
         followed = set()
+        target = None
         if func in LOADERS or func in DOWNLOADERS:
             keys = {"pretrained_model_name_or_path", "repo_id", "model_name_or_path"}
             target = node.args[0] if node.args else next(
@@ -309,8 +372,15 @@ class _Visitor(ast.NodeVisitor):
                 if kw.arg == "model":
                     self.load(kw.value, "hf.pipeline")
                     followed.add(id(kw.value))
+                    target = kw.value
                 elif kw.arg == "tokenizer":
                     self.take(kw.value, "hf.pipeline", loader=True)
+        self.check_call(node, target)
+        if func == "add_argument" and node.args:
+            option = (_text(node.args[0]) or "").lstrip("-").replace("-", "_")
+            for kw in node.keywords:
+                if kw.arg == "default":
+                    self.remote_code(option, kw.value, kw.value.lineno)
         if func == "add_argument" and node.args and is_model_key(_text(node.args[0]) or ""):
             for kw in node.keywords:
                 if kw.arg in {"default", "choices"}:
@@ -328,6 +398,7 @@ class _Visitor(ast.NodeVisitor):
         self.generic_visit(node)
 
     def assigned(self, name, value, direct=False):
+        self.remote_code(name, value, getattr(value, "lineno", 0))
         if is_model_key(name):
             self.take(value, "python.assignment", clear=direct and bool(CLEAR_KEY.search(name)))
         elif name.lower() in HOSTED_ONLY_KEYS or name.lower().startswith("models_to_"):
@@ -409,17 +480,24 @@ def parse(source: str) -> ast.Module:
         return ast.parse(source)
 
 
-def scan_tree(tree, modules=None, relative=""):
-    """Return ([Hit], [unresolved lines])."""
-    visitor = _Visitor(modules, relative)
+def scan_tree(tree, modules=None, relative="", no_revision=None):
+    """Return ([Hit], [unresolved lines], [(line, rule, severity, model, runtime)])."""
+    visitor = _Visitor(modules, relative, no_revision)
     visitor.visit(tree)
     hits = sorted(visitor.found.values(), key=lambda h: (h.line, h.id))
-    return hits, sorted(visitor.unresolved)
+    issues = sorted(visitor.issues, key=lambda i: (i[0], i[1], i[3] or ""))
+    return hits, sorted(visitor.unresolved), issues
 
 
 def scan_notebook(source: str, modules=None, relative=""):
-    """Return ([(cell, Hit)], [(cell, line)], failed cell count)."""
-    found, unresolved, failed = [], [], 0
+    """Return ([(cell, Hit)], [(cell, line)], failed cell count, [(cell, issue)])."""
+    found, unresolved, failed, issues = [], [], 0, []
+    no_revision = set()  # imports carry over from one cell to the next
+
+    def shell_flags(cell, lines):
+        issues.extend((cell, (line, "remote-code", "high", None, False))
+                      for line in remote_code_lines("\n".join(lines), "shell"))
+
     for number, cell in enumerate(json.loads(source).get("cells", [])):
         if cell.get("cell_type") != "code":
             continue
@@ -429,14 +507,18 @@ def scan_notebook(source: str, modules=None, relative=""):
         if first and first[0] in SHELL_CELL_MAGICS:
             found += [(number, Hit(line, provider, model_id, rule))
                       for line, provider, model_id, rule in scan_shell(code, relative)]
+            shell_flags(number, code.split("\n"))
             continue
         if first and first[0].startswith("%%") and first[0] not in PYTHON_CELL_MAGICS:
             continue  # an HTML or file-writing cell
+        # `!command` lines are shell; blank the others so that line numbers stay the same
+        shell_flags(number, [x.lstrip()[1:] if x.lstrip().startswith("!") else "" for x in code.split("\n")])
         try:
-            hits, runtime = scan_tree(parse(strip_magics(code)), modules, relative)
+            hits, runtime, risks = scan_tree(parse(strip_magics(code)), modules, relative, no_revision)
         except (SyntaxError, ValueError, RecursionError):
             failed += 1
             continue
         found += [(number, hit) for hit in hits]
         unresolved += [(number, line) for line in runtime]
-    return found, unresolved, failed
+        issues += [(number, issue) for issue in risks]
+    return found, unresolved, failed, issues

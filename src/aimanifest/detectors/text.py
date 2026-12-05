@@ -32,6 +32,28 @@ ARCHIVES = (".tar.gz", ".tar", ".tgz", ".zip")
 MODEL_HINT = re.compile(r"model|weight|checkpoint|ckpt", re.IGNORECASE)
 
 
+YAML_REMOTE = re.compile(r"""^\s*(?:-\s+)?["']?trust_remote_code["']?\s*:\s*(?:true|True|TRUE)\s*(?:#.*)?$""")
+# --trust-remote-code, --trust_remote_code=True, trust_remote_code=True; not when set to false
+SHELL_REMOTE = re.compile(
+    r"""(?<![\w-])(?:--trust[-_]remote[-_]code(?![\w-])(?!(?:\s+|=)["']?(?:[Ff]alse|0)\b)"""
+    r"""|trust_remote_code=["']?(?:[Tt]rue|1)\b)""")
+
+
+def remote_code_lines(source: str, kind: str) -> list[int]:
+    """Lines of a YAML or shell file that switch trust_remote_code on."""
+    pattern = YAML_REMOTE if kind == "yaml" else SHELL_REMOTE
+    found = []
+    for number, raw in enumerate(source.split("\n"), 1):
+        line = raw.strip() if kind == "shell" else raw.rstrip("\r")
+        if kind == "shell":
+            if line.startswith(("#", "echo ")):
+                continue
+            line = line.split(" #")[0]
+        if pattern.search(line):
+            found.append(number)
+    return found
+
+
 def _from_url(url: str, context: str) -> str | None:
     name = url.split("?")[0].rstrip("/").rsplit("/", 1)[-1]
     if "$" in name:

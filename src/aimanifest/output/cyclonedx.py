@@ -1,8 +1,8 @@
-"""Minimal CycloneDX 1.6 JSON. Licenses, hashes and findings come in later milestones."""
+"""Minimal CycloneDX 1.6 JSON. Licenses and hashes come in later milestones."""
 import json
 
 from .. import __version__
-from ..core.model import Evidence, ScanResult
+from ..core.model import Evidence, Finding, ScanResult
 
 
 def _occurrence(e: Evidence) -> dict:
@@ -17,6 +17,13 @@ def _occurrence(e: Evidence) -> dict:
     if notes:
         entry["additionalContext"] = "; ".join(notes)
     return entry
+
+
+def _risk(finding: Finding) -> str:
+    e = finding.evidence
+    return json.dumps({"rule": finding.rule, "severity": finding.severity, "file": e.file,
+                       "cell": e.cell, "line": e.line or None, "model": finding.model,
+                       "modelChosenAtRunTime": finding.runtime})
 
 
 def render(result: ScanResult) -> str:
@@ -35,8 +42,12 @@ def render(result: ScanResult) -> str:
             "type": "file", "bom-ref": f"weights:{weight.file}", "name": weight.file,
             "properties": [{"name": "aimanifest:kind", "value": "model-weights"},
                            {"name": "aimanifest:size", "value": str(weight.size)}]})
-    return json.dumps({
+    document = {
         "bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
         "metadata": {"tools": {"components": [{"type": "application", "name": "aimanifest", "version": __version__}]}},
         "components": components,
-    }, indent=2)
+    }
+    if result.findings:
+        # these are usage risks, not known vulnerabilities, so they are not listed as such
+        document["properties"] = [{"name": "aimanifest:risk", "value": _risk(f)} for f in result.findings]
+    return json.dumps(document, indent=2)

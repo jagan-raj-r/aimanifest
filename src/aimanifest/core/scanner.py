@@ -1,9 +1,10 @@
 """Runs the detectors over a folder and merges duplicates."""
 from pathlib import Path
 
+from ..checks.rules import PICKLE_SUFFIXES, SEVERITIES
 from ..detectors import python, text
 from .files import find_files, is_weight_file, read_text
-from .model import Component, Evidence, ScanResult, WeightFile
+from .model import Component, Evidence, Finding, ScanResult, WeightFile
 from .notebook import read_notebook
 
 # the sentence-transformers library accepts its own models without the organisation
@@ -32,6 +33,7 @@ def scan(root: Path, include_tests: bool = False) -> ScanResult:
     components: dict[tuple, Component] = {}
     weights, unresolved, skipped = [], [], []
     sources, trees = [], {}
+    findings = []
     modules = python.Modules()
     count = 0
 
@@ -43,6 +45,10 @@ def scan(root: Path, include_tests: bool = False) -> ScanResult:
         reason = str(error) if type(error) is ValueError else type(error).__name__
         skipped.append(f"{name}: {reason}")
 
+    def risk(name, issue, cell=None):
+        line, rule, severity, model, runtime = issue
+        findings.append(Finding(rule, severity, Evidence(name, line, rule, cell), model, runtime))
+
     errors = (OSError, SyntaxError, ValueError, RecursionError, AttributeError)
 
     # first pass: parse Python so that constants can be followed across files
@@ -50,6 +56,8 @@ def scan(root: Path, include_tests: bool = False) -> ScanResult:
         name = relative.as_posix()
         if is_weight_file(path):
             weights.append(WeightFile(name, path.stat().st_size))
+            if path.suffix.lower() in PICKLE_SUFFIXES:
+                findings.append(Finding("pickle-weights", "medium", Evidence(name, 0, "pickle-weights")))
             continue
         count += 1
         sources.append((path, name))
@@ -67,12 +75,16 @@ def scan(root: Path, include_tests: bool = False) -> ScanResult:
             if suffix == ".py":
                 if name not in trees:
                     continue
-                hits, runtime = python.scan_tree(trees[name], modules, name)
+                hits, runtime, issues = python.scan_tree(trees[name], modules, name)
+                for issue in issues:
+                    risk(name, issue)
                 for h in hits:
                     add(h.provider, h.id, Evidence(name, h.line, h.rule, defined=h.defined))
                 unresolved += [Evidence(name, line, "python.runtime-name") for line in runtime]
             elif suffix == ".ipynb":
-                hits, runtime, broken = python.scan_notebook(read_notebook(path), modules, name)
+                hits, runtime, broken, issues = python.scan_notebook(read_notebook(path), modules, name)
+                for cell, issue in issues:
+                    risk(name, issue, cell)
                 for cell, h in hits:
                     add(h.provider, h.id, Evidence(name, h.line, h.rule, cell, h.defined))
                 unresolved += [Evidence(name, line, "python.runtime-name", cell) for cell, line in runtime]
@@ -83,6 +95,8 @@ def scan(root: Path, include_tests: bool = False) -> ScanResult:
                 found = text.scan_shell(source, path.name) if suffix == ".sh" else text.scan_yaml(source)
                 for line, provider, model_id, rule in found:
                     add(provider, model_id, Evidence(name, line, rule))
+                for line in text.remote_code_lines(source, "shell" if suffix == ".sh" else "yaml"):
+                    risk(name, (line, "remote-code", "high", None, False))
         except errors as error:
             failed(name, error)
 
@@ -94,4 +108,6 @@ def scan(root: Path, include_tests: bool = False) -> ScanResult:
     ordered = sorted(components.values(), key=lambda c: (c.id.lower(), c.provider))
     for component in ordered:
         component.evidence.sort(key=lambda e: (e.file, e.cell or 0, e.line))
-    return ScanResult(ordered, weights, unresolved, skipped, count)
+    findings.sort(key=lambda f: (-SEVERITIES.index(f.severity), f.rule, f.evidence.file,
+                                 f.evidence.cell or 0, f.evidence.line, f.model or ""))
+    return ScanResult(ordered, weights, unresolved, skipped, count, findings)

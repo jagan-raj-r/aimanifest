@@ -2,7 +2,7 @@
 
 Know what AI is inside your code.
 
-**Status: early development.** The current version lists models. It does not report licenses or risks yet, and is not published to PyPI.
+**Status: early development.** The current version lists models and a first set of risks. It does not report licenses yet, and is not published to PyPI.
 
 AI Manifest will be an open-source CLI that lists the AI models in a codebase: where each is used, its license, whether it is pinned, and a few clear risks.
 
@@ -26,6 +26,22 @@ aimanifest scan path/to/project --format cyclonedx -o aibom.json
 | YAML | Model settings such as `model: gpt-4o` |
 | Shell scripts | Model downloads and obvious model settings |
 | Weight files | Listed by name and size, never opened |
+
+## Risk checks
+
+All checks run offline.
+
+| Rule | Severity | What it flags |
+|---|---|---|
+| `remote-code` | high (medium when pinned to a commit) | `trust_remote_code` switched on in Python, notebooks, YAML or shell |
+| `unpinned-model` | medium | A Hugging Face loader call without `revision=<full commit SHA>` |
+| `pickle-weights` | medium | Weight files in pickle-based formats |
+
+Add `--fail-on high` or `--fail-on medium` to exit with code 1 in CI.
+
+A value decided at run time, such as `trust_remote_code=args.trust`, is not flagged. NeMo loaders are not asked for a revision because they do not take one. A local folder passed to a loader by a plain name can be mistaken for an unpinned model.
+
+## What is scanned
 
 Test files are skipped unless you pass `--include-tests`. The scanned code is parsed, never imported or run.
 

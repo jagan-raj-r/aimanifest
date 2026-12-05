@@ -1,7 +1,7 @@
 # AI Manifest: build and release plan
 
 **Tagline:** Know what AI is inside your code.
-**Status:** M2 done (hosted models, shell scripts, weight files, providers, imported constants). Benchmark targets met, but the detector was built against those keys: an unseen-repository test and human review of the keys are still open. Next: M3.
+**Status:** M2 done. Order changed after M2: offline risk checks first (in progress), then license lookup for Hugging Face names (opt-in with `--online`), then mapping hosted open models to their originals, then validated CycloneDX output and release. Human review of the answer keys is still open.
 
 ## 1. Goal
 

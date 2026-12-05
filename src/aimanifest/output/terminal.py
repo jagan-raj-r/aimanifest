@@ -1,5 +1,6 @@
 """Plain text report."""
-from ..core.model import ScanResult
+from ..checks.rules import RULES
+from ..core.model import Finding, ScanResult
 
 
 def clean(text: str) -> str:
@@ -15,9 +16,32 @@ def _size(count: int) -> str:
     return f"{count:.1f} GB"
 
 
+def _place(finding: Finding) -> str:
+    e = finding.evidence
+    place = e.where() if e.line else e.file  # weight files have no line
+    if finding.model:
+        return f"{place}  {finding.model}"
+    return f"{place}  (model chosen at run time)" if finding.runtime else place
+
+
+def _risks(findings: list[Finding], verbose: bool) -> list[str]:
+    groups = {}
+    for finding in findings:  # already ordered, most severe first
+        groups.setdefault((finding.severity, finding.rule), []).append(finding)
+    out = ["", "RISKS"]
+    for (severity, rule), members in groups.items():
+        explanation, fix = RULES[rule]
+        out += [f"  {severity.upper()}  {rule} ({len(members)}): {explanation}.", f"    Fix: {fix}."]
+        shown = members if verbose else members[:5]
+        out += [f"      {clean(_place(f))}" for f in shown]
+        if len(members) > len(shown):
+            out.append(f"      ... and {len(members) - len(shown)} more (use -v)")
+    return out
+
+
 def render(result: ScanResult, verbose: bool = False) -> str:
-    out = [f"Scanned {result.files_scanned} files. Found {len(result.components)} model(s)"
-           f" and {len(result.weight_files)} weight file(s)."]
+    out = [f"Scanned {result.files_scanned} files. Found {len(result.components)} model(s),"
+           f" {len(result.weight_files)} weight file(s) and {len(result.findings)} risk(s)."]
     if result.components:
         width = min(56, max(len(c.id) for c in result.components))
         pad = max(len("PROVIDER"), max(len(c.provider) for c in result.components))
@@ -35,9 +59,14 @@ def render(result: ScanResult, verbose: bool = False) -> str:
         out += [f"  {clean(w.file)}  ({_size(w.size)})" for w in shown]
         if len(result.weight_files) > len(shown):
             out.append(f"  ... and {len(result.weight_files) - len(shown)} more (use -v)")
+    if result.findings:
+        out += _risks(result.findings, verbose)
     notes = []
     if result.unresolved:
-        notes.append(f"{len(result.unresolved)} model load(s) use a name that can be decided at runtime.")
+        hint = "" if verbose else " Use -v to list them."
+        notes.append(f"{len(result.unresolved)} place(s) load a model whose name can be set at run time"
+                     " (for example, by a command-line argument).")
+        notes.append(f"Models chosen that way may be missing from the list.{hint}")
         if verbose:
             notes += [f"  {clean(e.where())}" for e in result.unresolved]
     if result.skipped:
@@ -48,5 +77,5 @@ def render(result: ScanResult, verbose: bool = False) -> str:
             notes.append(f"  ... and {len(result.skipped) - len(shown)} more (use -v)")
     if notes:
         out += [""] + notes
-    out += ["", "'hf-style' names are not yet confirmed against a registry. Licenses and risk checks are not included yet."]
+    out += ["", "'hf-style' names are not yet confirmed against a registry. Licenses are not checked yet."]
     return "\n".join(out)
