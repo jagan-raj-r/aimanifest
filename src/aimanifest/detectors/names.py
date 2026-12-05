@@ -15,7 +15,7 @@ BARE_ID = re.compile(r"[A-Za-z][\w.-]{2,95}")
 # variable, keyword, parameter, option or key names that hold a model
 MODEL_KEY = re.compile(
     r"(?:^|_)(?:(?:model|models|llm|vision_tower|tokenizer)(?:_(?:id|ids|name|names|path|name_or_path|checkpoint))?"
-    r"|repo_id)$", re.IGNORECASE)
+    r"|repo_id|(?:default|pretrained)_checkpoint)$", re.IGNORECASE)
 # settings so clearly about one model that an unfamiliar name is still reported
 CLEAR_KEY = re.compile(r"(?:^|_)(?:model|model_id)$|^model_name$", re.IGNORECASE)
 UNFAMILIAR = re.compile(r"(?=.*[0-9])[a-z][a-z0-9]*(?:-[a-z0-9.]+)*-[a-z0-9.]*[a-z0-9]")
@@ -104,6 +104,9 @@ def classify(value: str, loader: bool = False) -> tuple[str, str] | None:
         # openai/gpt-oss-* and openai/whisper-large-* are open weights, not the hosted API
         if prefix == "openai" and hosted_provider(rest) == "openai" and not rest.startswith("gpt-oss"):
             return "openai", rest
+    # a route in front of an organisation/name, e.g. groq/openai/gpt-oss-120b
+    if prefix in _ROUTES and is_repo_id(rest):
+        return _ROUTES[prefix], rest
     if is_repo_id(value):
         return ("api-catalog" if prefix == "meta" else "hf-style"), value
     if (loader and BARE_ID.fullmatch(value) and "." not in value[-6:]

@@ -91,6 +91,18 @@ URL = "https://generativelanguage.googleapis.com/v1beta/models/imagen-9.0-x:pred
         self.assertEqual([i for _, i in self.models()],
                          ["gemini-2.5-flash-latest", "gemini-3-pro-preview", "imagen-9.0-x", "veo-9.0"])
 
+    def test_prompt_default_checkpoint_and_nested_route(self):
+        write(self.root, "a.py", '''
+model_id = Prompt.ask("Model ID", default="Qwen/Qwen2.5-Coder-32B-Instruct")
+default_checkpoint = "openai/whisper-large-v3-turbo"
+model = LiteLLMModel(model_id="groq/openai/gpt-oss-120b")
+kind = Prompt.ask("Kind", default="org/not-a-model")
+checkpoint = "runs/step_500"
+''')
+        self.assertEqual(self.models(), [("groq", "openai/gpt-oss-120b"),
+                                         ("hf-style", "openai/whisper-large-v3-turbo"),
+                                         ("hf-style", "Qwen/Qwen2.5-Coder-32B-Instruct")])
+
 
 if __name__ == "__main__":
     unittest.main()

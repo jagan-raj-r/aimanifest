@@ -69,6 +69,11 @@ def _literals(node):
                 yield from _literals(node.args[0])
         elif func in {"getenv", "get"} and len(node.args) == 2:
             yield from _literals(node.args[1])
+        elif func in {"getenv", "get", "ask", "prompt", "Option"}:
+            # e.g. Prompt.ask("Model ID", default="org/name")
+            for kw in node.keywords:
+                if kw.arg == "default":
+                    yield from _literals(kw.value)
 
 
 def _is_fixed(node) -> bool:
