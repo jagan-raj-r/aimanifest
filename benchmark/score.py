@@ -71,10 +71,11 @@ if __name__ == "__main__":
     ap.add_argument("outputs")
     ap.add_argument("--format", choices=["cdxgen", "ai-bom"], default="cdxgen")
     ap.add_argument("-v", "--verbose", action="store_true")
+    ap.add_argument("--keys", default=str(pathlib.Path(__file__).parent / "keys"), help="folder of answer keys")
     a = ap.parse_args()
     T = dict(found=0, wrong=0, req=0, f1=0, r1=0)
     missing = []
-    for kp in sorted((pathlib.Path(__file__).parent / "keys").glob("*.json")):
+    for kp in sorted(pathlib.Path(a.keys).glob("*.json")):
         key = json.loads(kp.read_text(encoding="utf-8"))
         out = pathlib.Path(a.outputs) / kp.name
         if out.exists():

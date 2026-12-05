@@ -58,6 +58,14 @@ if name.startswith("gpt-4"):
         self.assertEqual(self.models(), [("anthropic", "claude-3-5-sonnet"), ("openai", "gpt-4o"),
                                          ("openai", "text-embedding-3-large")])
 
+    def test_fallback_lists(self):
+        write(self.root, "a.py", """
+LiteLlm(model='gemini/gemini-2.5-pro', fallbacks=['anthropic/claude-sonnet-4-5-20250929', 'openai/gpt-4o'])
+Other(fallbacks=['retry/later', 'default'])
+""")
+        self.assertEqual(self.models(), [("anthropic", "claude-sonnet-4-5-20250929"),
+                                         ("google", "gemini-2.5-pro"), ("openai", "gpt-4o")])
+
     def test_short_name_merges_only_for_sentence_transformers(self):
         write(self.root, "a.py", '''
 SentenceTransformer("all-MiniLM-L6-v2")

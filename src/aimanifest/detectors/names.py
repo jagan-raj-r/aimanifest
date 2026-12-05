@@ -17,7 +17,7 @@ MODEL_KEY = re.compile(
     r"(?:^|_)(?:(?:model|models|llm|vision_tower|tokenizer)(?:_(?:id|ids|name|names|path|name_or_path|checkpoint))?"
     r"|repo_id)$", re.IGNORECASE)
 # keys that hold a model only when the value is clearly a hosted model name
-HOSTED_ONLY_KEYS = {"deployment_name", "azure_deployment"}
+HOSTED_ONLY_KEYS = {"deployment_name", "azure_deployment", "fallbacks"}
 
 FILE_SUFFIXES = (".json", ".jsonl", ".yaml", ".yml", ".txt", ".csv", ".tsv", ".py", ".sh", ".md",
                  ".pt", ".pth", ".bin", ".pkl", ".ckpt", ".safetensors", ".gguf", ".onnx",
