@@ -171,6 +171,7 @@ class Modules:
 
     def __init__(self):
         self.constants = {}  # module parts -> (file, {name: _Binding})
+        self.aliases = set()  # names the project gives to groups of models in a LiteLLM router
 
     def add(self, relative: str, tree: ast.Module):
         parts = tuple(relative.removesuffix(".py").split("/"))
@@ -347,6 +348,12 @@ class _Visitor(ast.NodeVisitor):
                for k, v in zip(node.keys, node.values) if k is not None):
             self.generic_visit(node)
             return
+        entries = {_text(k): v for k, v in zip(node.keys, node.values) if k is not None}
+        if self.modules is not None and "litellm_params" in entries:
+            # a router entry: `model_name` is the project's own label, the real model is inside
+            alias = _text(entries.get("model_name"))
+            if alias:
+                self.modules.aliases.add(alias.lower())
         for key, value in zip(node.keys, node.values):
             if key is not None:
                 self.assigned(_text(key) or "", value)

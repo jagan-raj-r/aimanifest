@@ -103,6 +103,15 @@ checkpoint = "runs/step_500"
                                          ("hf-style", "openai/whisper-large-v3-turbo"),
                                          ("hf-style", "Qwen/Qwen2.5-Coder-32B-Instruct")])
 
+    def test_router_alias_is_not_a_model_and_mistral_route(self):
+        write(self.root, "a.py", '''
+models = [{"model_name": "model-group-1", "litellm_params": {"model": "gpt-4o-mini"}},
+          {"model_name": "gpt-4o", "litellm_params": {"model": "mistral/mistral-small-latest"}}]
+''')
+        write(self.root, "b.py", 'router = LiteLLMRouterModel(model_id="model-group-1", model_list=models)\n')
+        self.assertEqual(self.models(), [("openai", "gpt-4o"), ("openai", "gpt-4o-mini"),
+                                         ("mistral", "mistral-small-latest")])
+
 
 if __name__ == "__main__":
     unittest.main()

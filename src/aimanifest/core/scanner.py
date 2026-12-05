@@ -86,6 +86,9 @@ def scan(root: Path, include_tests: bool = False) -> ScanResult:
         except errors as error:
             failed(name, error)
 
+    # a router label that looks like a real model name (e.g. gpt-4o) is still reported
+    for alias in modules.aliases:
+        components.pop(("unknown", alias), None)
     _merge_unknown(components)
     _merge_short_names(components)
     ordered = sorted(components.values(), key=lambda c: (c.id.lower(), c.provider))
