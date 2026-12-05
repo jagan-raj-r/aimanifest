@@ -31,6 +31,8 @@ Test files are skipped unless you pass `--include-tests`. The scanned code is pa
 
 The provider column is inferred from naming. `hf-style` names are not yet confirmed against any registry.
 
+Comments are not scanned. Notebook outputs are discarded while reading, so large notebooks are covered. An unfamiliar model name is reported, with provider `unknown`, only where a setting such as `MODEL_ID` or `model=` makes its meaning clear.
+
 **Limits:** names decided at run time are counted but not identified. Only Python, notebooks, YAML and shell scripts are read.
 
 Run the tests with `python -m unittest discover -s tests`.

@@ -8,12 +8,15 @@ import re
 import warnings
 from dataclasses import dataclass
 
-from .names import HOSTED_ONLY_KEYS, classify, hosted_provider, is_model_key
+from .names import API_URL, CLEAR_KEY, HOSTED_ONLY_KEYS, classify, hosted_provider, is_model_key, unfamiliar
+from .text import scan_shell
 
 # calls whose first argument names a model
 LOADERS = {"from_pretrained", "SentenceTransformer", "CrossEncoder"}
 DOWNLOADERS = {"snapshot_download", "hf_hub_download"}
 NOT_MODEL_REPOS = {"dataset", "space"}
+# notebook cells whose body is a shell script
+SHELL_CELL_MAGICS = {"%%bash", "%%sh", "%%shell", "%%script"}
 # notebook cell magics whose body is still Python
 PYTHON_CELL_MAGICS = {"%%time", "%%timeit", "%%capture", "%%prun"}
 
@@ -199,8 +202,8 @@ class _Visitor(ast.NodeVisitor):
         self.attributes = []     # self.x bindings of the enclosing classes
         self.imported = {}       # local module alias -> (file, constants)
 
-    def accept(self, value, line, rule, loader=False, defined=None, hosted_only=False):
-        result = classify(value, loader)
+    def accept(self, value, line, rule, loader=False, defined=None, hosted_only=False, clear=False):
+        result = classify(value, loader) or (unfamiliar(value) if clear else None)
         if result is None or (hosted_only and hosted_provider(result[1]) is None):
             return False
         key = (line, *result)
@@ -208,9 +211,9 @@ class _Visitor(ast.NodeVisitor):
             self.found[key] = Hit(line, *result, rule, defined)
         return True
 
-    def take(self, node, rule, loader=False, hosted_only=False):
+    def take(self, node, rule, loader=False, hosted_only=False, clear=False):
         for literal in _literals(node):
-            self.accept(literal.value, literal.lineno, rule, loader, hosted_only=hosted_only)
+            self.accept(literal.value, literal.lineno, rule, loader, hosted_only=hosted_only, clear=clear)
 
     def lookup(self, node):
         if isinstance(node, ast.Name):
@@ -239,6 +242,15 @@ class _Visitor(ast.NodeVisitor):
         self.take(node, rule, loader=True)
         if not _is_fixed(node):
             self.unresolved.add(node.lineno)
+
+    def visit_Expr(self, node):
+        if _text(node.value) is None:  # a bare string is a docstring or a comment
+            self.generic_visit(node)
+
+    def visit_Constant(self, node):
+        if isinstance(node.value, str):
+            for name in API_URL.findall(node.value):
+                self.found.setdefault((node.lineno, "google", name), Hit(node.lineno, "google", name, "python.api-url"))
 
     def visit_Module(self, node):
         self.scopes.append(_bindings(node.body))
@@ -301,7 +313,7 @@ class _Visitor(ast.NodeVisitor):
             if not kw.arg or id(kw.value) in followed:
                 continue
             if is_model_key(kw.arg):
-                self.take(kw.value, "python.keyword")
+                self.take(kw.value, "python.keyword", clear=bool(CLEAR_KEY.search(kw.arg)))
                 binding = self.lookup(kw.value)
                 if binding is not None:
                     self.follow(binding, kw.value.lineno, "python.keyword.variable", False)
@@ -309,20 +321,20 @@ class _Visitor(ast.NodeVisitor):
                 self.take(kw.value, "python.keyword", hosted_only=True)
         self.generic_visit(node)
 
-    def assigned(self, name, value):
+    def assigned(self, name, value, direct=False):
         if is_model_key(name):
-            self.take(value, "python.assignment")
-        elif name.lower() in HOSTED_ONLY_KEYS:
+            self.take(value, "python.assignment", clear=direct and bool(CLEAR_KEY.search(name)))
+        elif name.lower() in HOSTED_ONLY_KEYS or name.lower().startswith("models_to_"):
             self.take(value, "python.assignment", hosted_only=True)
 
     def visit_Assign(self, node):
         for target in node.targets:
-            self.assigned(_name_of(target), node.value)
+            self.assigned(_name_of(target), node.value, direct=True)
         self.generic_visit(node)
 
     def visit_AnnAssign(self, node):
         if node.value is not None:
-            self.assigned(_name_of(node.target), node.value)
+            self.assigned(_name_of(node.target), node.value, direct=True)
         self.generic_visit(node)
 
     def visit_Dict(self, node):
@@ -402,8 +414,12 @@ def scan_notebook(source: str, modules=None, relative=""):
         code = cell.get("source", "")
         code = code if isinstance(code, str) else "".join(code)
         first = code.lstrip().split(maxsplit=1)
+        if first and first[0] in SHELL_CELL_MAGICS:
+            found += [(number, Hit(line, provider, model_id, rule))
+                      for line, provider, model_id, rule in scan_shell(code, relative)]
+            continue
         if first and first[0].startswith("%%") and first[0] not in PYTHON_CELL_MAGICS:
-            continue  # a shell, HTML or file-writing cell
+            continue  # an HTML or file-writing cell
         try:
             hits, runtime = scan_tree(parse(strip_magics(code)), modules, relative)
         except (SyntaxError, ValueError, RecursionError):

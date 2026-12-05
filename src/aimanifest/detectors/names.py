@@ -16,6 +16,12 @@ BARE_ID = re.compile(r"[A-Za-z][\w.-]{2,95}")
 MODEL_KEY = re.compile(
     r"(?:^|_)(?:(?:model|models|llm|vision_tower|tokenizer)(?:_(?:id|ids|name|names|path|name_or_path|checkpoint))?"
     r"|repo_id)$", re.IGNORECASE)
+# settings so clearly about one model that an unfamiliar name is still reported
+CLEAR_KEY = re.compile(r"(?:^|_)(?:model|model_id)$|^model_name$", re.IGNORECASE)
+UNFAMILIAR = re.compile(r"(?=.*[0-9])[a-z][a-z0-9]*(?:-[a-z0-9.]+)*-[a-z0-9.]*[a-z0-9]")
+PLACEHOLDERS = ("my-", "your-", "test-", "fake-", "mock-", "dummy-", "example-", "custom-")
+# model names inside REST URLs
+API_URL = re.compile(r"generativelanguage[.]googleapis[.]com/v[0-9a-z]+/models/([a-z][a-z0-9.-]*[a-z0-9])")
 # keys that hold a model only when the value is clearly a hosted model name
 HOSTED_ONLY_KEYS = {"deployment_name", "azure_deployment", "fallbacks"}
 
@@ -65,6 +71,20 @@ def is_repo_id(value: str) -> bool:
 
 def is_model_key(name: str) -> bool:
     return bool(MODEL_KEY.search(name.lstrip("-").replace("-", "_")))
+
+
+def unfamiliar(value: str) -> tuple[str, str] | None:
+    """A name no pattern knows, used where the code clearly means a model."""
+    value = value.strip()
+    if value.startswith("models/"):  # the form Google's API uses
+        rest = value.removeprefix("models/")
+        if re.fullmatch(r"[a-z][a-z0-9.-]*-[a-z0-9.-]*[a-z0-9]", rest):
+            return "google", rest
+        return None
+    if (UNFAMILIAR.fullmatch(value) and not value.startswith(PLACEHOLDERS)
+            and not value.endswith(FILE_SUFFIXES)):
+        return "unknown", value
+    return None
 
 
 def classify(value: str, loader: bool = False) -> tuple[str, str] | None:

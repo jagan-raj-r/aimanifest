@@ -41,9 +41,11 @@ def render(result: ScanResult, verbose: bool = False) -> str:
         if verbose:
             notes += [f"  {clean(e.where())}" for e in result.unresolved]
     if result.skipped:
-        notes.append(f"{len(result.skipped)} file(s) could not be fully read.")
-        if verbose:
-            notes += [f"  {clean(s)}" for s in result.skipped]
+        notes.append(f"WARNING: {len(result.skipped)} file(s) could not be fully read; models in them may be missing.")
+        shown = result.skipped if verbose else result.skipped[:10]
+        notes += [f"  {clean(s)}" for s in shown]
+        if len(result.skipped) > len(shown):
+            notes.append(f"  ... and {len(result.skipped) - len(shown)} more (use -v)")
     if notes:
         out += [""] + notes
     out += ["", "'hf-style' names are not yet confirmed against a registry. Licenses and risk checks are not included yet."]

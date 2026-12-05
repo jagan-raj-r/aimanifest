@@ -4,9 +4,19 @@ from pathlib import Path
 from ..detectors import python, text
 from .files import find_files, is_weight_file, read_text
 from .model import Component, Evidence, ScanResult, WeightFile
+from .notebook import read_notebook
 
 # the sentence-transformers library accepts its own models without the organisation
 SHORT_NAME_ORG = "sentence-transformers/"
+
+
+def _merge_unknown(components: dict):
+    """Fold an unfamiliar name into the same name where another line showed who serves it."""
+    for key in [k for k in components if k[0] == "unknown"]:
+        known = next((c for k, c in components.items() if k[0] != "unknown" and k[1] == key[1]), None)
+        if known:
+            seen = {(e.file, e.cell, e.line) for e in known.evidence}
+            known.evidence += [e for e in components.pop(key).evidence if (e.file, e.cell, e.line) not in seen]
 
 
 def _merge_short_names(components: dict):
@@ -30,7 +40,8 @@ def scan(root: Path, include_tests: bool = False) -> ScanResult:
         components.setdefault(key, Component(model_id, provider)).evidence.append(evidence)
 
     def failed(name, error):
-        skipped.append(f"{name}: {type(error).__name__}")
+        reason = str(error) if type(error) is ValueError else type(error).__name__
+        skipped.append(f"{name}: {reason}")
 
     errors = (OSError, SyntaxError, ValueError, RecursionError, AttributeError)
 
@@ -61,7 +72,7 @@ def scan(root: Path, include_tests: bool = False) -> ScanResult:
                     add(h.provider, h.id, Evidence(name, h.line, h.rule, defined=h.defined))
                 unresolved += [Evidence(name, line, "python.runtime-name") for line in runtime]
             elif suffix == ".ipynb":
-                hits, runtime, broken = python.scan_notebook(read_text(path), modules, name)
+                hits, runtime, broken = python.scan_notebook(read_notebook(path), modules, name)
                 for cell, h in hits:
                     add(h.provider, h.id, Evidence(name, h.line, h.rule, cell, h.defined))
                 unresolved += [Evidence(name, line, "python.runtime-name", cell) for cell, line in runtime]
@@ -75,6 +86,7 @@ def scan(root: Path, include_tests: bool = False) -> ScanResult:
         except errors as error:
             failed(name, error)
 
+    _merge_unknown(components)
     _merge_short_names(components)
     ordered = sorted(components.values(), key=lambda c: (c.id.lower(), c.provider))
     for component in ordered:

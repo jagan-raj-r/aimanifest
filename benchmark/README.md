@@ -30,4 +30,5 @@ Locations are recorded in the keys but not scored yet.
 - Candidates came from a broad filter over string literals without spaces, so a model could have been overlooked.
 - Small sample: three repositories, partly sampled.
 - Location lists come from text matching on code; comments, docstrings and markdown cells are skipped.
-- `google-gemini__cookbook` is reserved as the unseen repository: do not label it or tune against it before release.
+- `keys-holdout/` holds keys for repositories labelled by an agent that had not seen the code. Once misses from one have been studied, it measures progress only, and a new unseen repository is needed.
+- Models listed only in comments (for example notebook `# @param` dropdowns) are optional.
