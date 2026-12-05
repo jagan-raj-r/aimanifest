@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aimanifest"
+version = "0.1.0.dev0"
+description = "Know what AI is inside your code."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+dependencies = []
+
+[project.scripts]
+aimanifest = "aimanifest.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

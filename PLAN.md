@@ -1,7 +1,7 @@
 # AI Manifest: build and release plan
 
 **Tagline:** Know what AI is inside your code.
-**Status:** M0 drafted (answer keys and scorer in `benchmark/`); keys await human review. No detector code yet.
+**Status:** M1 done (Hugging Face detector, terminal and minimal CycloneDX output). M0 keys still await human review. Next: M2.
 
 ## 1. Goal
 
