@@ -5,6 +5,7 @@ from pathlib import Path
 from ..checks import hosted
 from ..checks.rules import PICKLE_SUFFIXES, order
 from ..detectors import python, text
+from . import known
 from .files import find_files, is_weight_file, read_text
 from .model import Component, Evidence, Finding, ScanResult, WeightFile
 from .notebook import read_notebook
@@ -110,6 +111,7 @@ def scan(root: Path, include_tests: bool = False, today: datetime.date | None = 
     ordered = sorted(components.values(), key=lambda c: (c.id.lower(), c.provider))
     for component in ordered:
         component.evidence.sort(key=lambda e: (e.file, e.cell or 0, e.line))
+        component.listed = known.level(component.id)
     today = today or datetime.date.today()
     findings += hosted.check(ordered, today)
     findings.sort(key=order)

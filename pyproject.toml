@@ -9,6 +9,7 @@ description = "Know what AI is inside your code."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
+license-files = ["LICENSE", "THIRD_PARTY.md"]
 dependencies = []
 
 [project.optional-dependencies]
@@ -23,3 +24,4 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "aimanifest.checks" = ["retirements.json"]
+"aimanifest.core" = ["known_models.json"]

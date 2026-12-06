@@ -74,7 +74,8 @@ model_id = "autogen-studio-default"
 tokenizer = "fast-bpe-2"
 settings = {"model": "thing-7"}
 ''')
-        self.assertEqual(self.models(), [("google", "genie-4"), ("unknown", "lyria-3.5")])
+        # lyria-3.5 is on Google's own model list, which names the provider
+        self.assertEqual(self.models(), [("google", "genie-4"), ("google", "lyria-3.5")])
 
     def test_comments_are_not_scanned(self):
         write(self.root, "a.py", 'MODEL_ID = "gpt-4o"  # @param ["gpt-4.1", "gpt-5"]\n')

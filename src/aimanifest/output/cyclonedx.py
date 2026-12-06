@@ -85,7 +85,8 @@ def render(result: ScanResult) -> str:
                  "bom-ref": f"model:{component.provider}:{component.id.lower()}", "name": name}
         if group:
             entry["group"] = group
-        entry["properties"] = [{"name": "aimanifest:provider", "value": component.provider}]
+        entry["properties"] = [{"name": "aimanifest:provider", "value": component.provider},
+                               {"name": "aimanifest:listed", "value": component.listed or "no"}]
         entry["evidence"] = {"occurrences": [_occurrence(e) for e in component.evidence]}
         _add_info(entry, component)
         components.append(entry)

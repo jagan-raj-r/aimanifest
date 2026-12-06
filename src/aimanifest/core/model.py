@@ -26,6 +26,7 @@ class Component:
     provider: str
     evidence: list[Evidence] = field(default_factory=list)
     info: dict | None = None   # details from an online lookup
+    listed: str | None = None  # "official" or "community" when the name is on the known-model list
 
 
 @dataclass

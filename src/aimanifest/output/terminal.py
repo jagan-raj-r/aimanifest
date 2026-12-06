@@ -1,5 +1,6 @@
 """Plain text report."""
 from ..checks.rules import RULES
+from ..core import known
 from ..core.model import Component, Finding, ScanResult
 
 
@@ -57,15 +58,17 @@ def _models(result: ScanResult, verbose: bool) -> list[str]:
     rows = []
     for c in result.components:
         extra = [_license(c), ((c.info or {}).get("sha") or "-")[:7]] if online else []
-        rows.append([clean(c.id), c.provider, *extra])
-    titles = ["MODEL", "PROVIDER", *(["LICENSE", "VERSION"] if online else [])]
+        rows.append([clean(c.id), c.provider, c.listed or "-", *extra])
+    titles = ["MODEL", "PROVIDER", "LISTED", *(["LICENSE", "VERSION"] if online else [])]
     widths = [max(len(row[i]) for row in [titles, *rows]) for i in range(len(titles))]
     widths[0] = min(56, widths[0])
 
     def line(cells, last):
         return "  ".join(f"{cell:<{width}}" for cell, width in zip(cells, widths)) + f"  {last}"
 
-    out = ["", line(titles, "FOUND IN")]
+    out = ["", f"LISTED: official = named in the provider's own SDK or docs; community = named by models.dev or "
+               f"LiteLLM (list of {known.data()['checked']}).",
+           "", line(titles, "FOUND IN")]
     for component, row in zip(result.components, rows):
         shown = component.evidence if verbose else component.evidence[:1]
         out.append(line(row, clean(shown[0].where())))

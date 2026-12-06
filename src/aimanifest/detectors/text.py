@@ -1,6 +1,7 @@
 """Finds models in YAML files and shell scripts, line by line."""
 import re
 
+from ..core import known
 from .names import API_URL, FILE_SUFFIXES, HOSTED_ONLY_KEYS, classify, hosted_provider, is_model_key, unfamiliar
 
 YAML_PAIR = re.compile(r"""^\s*(?:-\s+)?["']?([\w.-]+)["']?\s*:\s*["']?([^\s"'#]+)["']?\s*(?:#.*)?$""")
@@ -14,7 +15,7 @@ def scan_yaml(source: str):
         if not match:
             continue
         key = match[1].split(".")[-1]
-        result = classify(match[2])
+        result = classify(match[2]) or known.match(match[2])
         if result and (is_model_key(key) or (key in HOSTED_ONLY_KEYS and hosted_provider(result[1]))):
             found.append((number, *result, "yaml.key"))
     return found
@@ -78,7 +79,7 @@ def scan_shell(source: str, filename: str):
         for name in API_URL.findall(line):
             hits[name] = ("google", "shell.api-url")
         for key, value in DEFAULTED.findall(line):
-            result = (classify(value) or unfamiliar(value)) if is_model_key(key) else None
+            result = (classify(value) or known.match(value) or unfamiliar(value)) if is_model_key(key) else None
             if result:
                 hits[result[1]] = (result[0], "shell.default")
         if line.startswith("echo "):
@@ -96,7 +97,7 @@ def scan_shell(source: str, filename: str):
         for key, value, rule in pairs:
             if not is_model_key(key) or value.lower().endswith(FILE_SUFFIXES):
                 continue
-            result = classify(value)
+            result = classify(value) or known.match(value)
             if result is None and re.fullmatch(r"(?=.*\d)[A-Za-z][\w.]*-[\w.-]*\w", value):
                 result = ("unknown", value)  # e.g. model="my-net_7b_stage3"
             if result:

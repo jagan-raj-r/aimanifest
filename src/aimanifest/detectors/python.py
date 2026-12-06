@@ -8,6 +8,7 @@ import re
 import warnings
 from dataclasses import dataclass
 
+from ..core import known
 from .names import API_URL, CLEAR_KEY, HOSTED_ONLY_KEYS, classify, hosted_provider, is_model_key, unfamiliar
 from .text import remote_code_lines, scan_shell
 
@@ -18,6 +19,9 @@ NOT_MODEL_REPOS = {"dataset", "space"}
 # libraries whose loaders take no revision=, so asking for one would be wrong advice
 NO_REVISION_LIBRARIES = {"nemo"}
 COMMIT_SHA = re.compile(r"[0-9a-f]{40}")
+ENV_NAME = re.compile(r"[A-Z][A-Z0-9_]*")
+# a name that says it holds several models: MODELS, _MODELS, models_by_size, get_available_embedding_models
+MODELS_NAME = re.compile(r"(?:^|_)models(?:_|$)", re.IGNORECASE)
 # notebook cells whose body is a shell script
 SHELL_CELL_MAGICS = {"%%bash", "%%sh", "%%shell", "%%script"}
 # notebook cell magics whose body is still Python
@@ -221,7 +225,7 @@ class _Visitor(ast.NodeVisitor):
         self.imported = {}       # local module alias -> (file, constants)
 
     def accept(self, value, line, rule, loader=False, defined=None, hosted_only=False, clear=False):
-        result = classify(value, loader) or (unfamiliar(value) if clear else None)
+        result = classify(value, loader) or known.match(value) or (unfamiliar(value) if clear else None)
         if result is None or (hosted_only and hosted_provider(result[1]) is None):
             return False
         key = (line, *result)
@@ -232,6 +236,19 @@ class _Visitor(ast.NodeVisitor):
     def take(self, node, rule, loader=False, hosted_only=False, clear=False):
         for literal in _literals(node):
             self.accept(literal.value, literal.lineno, rule, loader, hosted_only=hosted_only, clear=clear)
+
+    def listed_collection(self, node):
+        """Items of a collection of models, e.g. the keys of {"voyage-3-large": {...}}. Listed names only."""
+        if isinstance(node, ast.Dict):
+            items = node.keys
+        elif isinstance(node, (ast.List, ast.Tuple, ast.Set)):
+            items = node.elts
+        else:
+            return
+        for item in items:
+            value = None if item is None else _text(item)
+            if value is not None and known.match(value):
+                self.accept(value, item.lineno, "python.listed-collection")
 
     def lookup(self, node):
         if isinstance(node, ast.Name):
@@ -375,6 +392,10 @@ class _Visitor(ast.NodeVisitor):
                     target = kw.value
                 elif kw.arg == "tokenizer":
                     self.take(kw.value, "hf.pipeline", loader=True)
+        # os.getenv("LLM_MODEL", "x"), or a project's own helper such as get_env_value(...)
+        if (len(node.args) >= 2 and (func in {"get", "getenv"} or "env" in func.lower())
+                and ENV_NAME.fullmatch(_text(node.args[0]) or "") and is_model_key(_text(node.args[0]))):
+            self.take(node.args[1], "python.env-default", clear=True)
         self.check_call(node, target)
         if func == "add_argument" and node.args:
             option = (_text(node.args[0]) or "").lstrip("-").replace("-", "_")
@@ -399,6 +420,8 @@ class _Visitor(ast.NodeVisitor):
 
     def assigned(self, name, value, direct=False):
         self.remote_code(name, value, getattr(value, "lineno", 0))
+        if MODELS_NAME.search(name):
+            self.listed_collection(value)
         if is_model_key(name):
             self.take(value, "python.assignment", clear=direct and bool(CLEAR_KEY.search(name)))
         elif name.lower() in HOSTED_ONLY_KEYS or name.lower().startswith("models_to_"):
@@ -448,6 +471,7 @@ class _Visitor(ast.NodeVisitor):
         # e.g. def valid_models(): return ["org/a", "org/b"]
         if self.functions and self.functions[-1].lower().endswith("models") and node.value:
             self.take(node.value, "python.model-list")
+            self.listed_collection(node.value)
         self.generic_visit(node)
 
 

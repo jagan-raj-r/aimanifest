@@ -27,6 +27,18 @@ aimanifest scan path/to/project --format cyclonedx -o aibom.json
 | Shell scripts | Model downloads and obvious model settings |
 | Weight files | Listed by name and size, never opened |
 
+## Known model names
+
+Detection works from where a string appears and what it looks like. A saved list of model names helps with names that follow no pattern, and the report says where each name is listed:
+
+| `LISTED` | Meaning |
+|---|---|
+| `official` | In the provider's own SDK or documentation (OpenAI, Anthropic, Google, Voyage) |
+| `community` | In [models.dev](https://models.dev) or [LiteLLM](https://github.com/BerriAI/litellm), not confirmed by the provider |
+| `-` | On neither list. This does not mean the model is wrong or does not exist |
+
+A list entry counts only where the code already suggests a model: a model setting, a variable such as `LLM_MODEL`, or a collection whose name contains `models`. Single plain words are never listed. The list is saved in the package, so nothing is sent anywhere; rebuild it with `python tools/update_models.py`. Sources and their licenses are in [THIRD_PARTY.md](THIRD_PARTY.md). Retirement warnings use official pages only.
+
 ## Risk checks
 
 All checks except the license rules run offline. The license rules read only the license name, so restrictions inside a named license, such as the Llama licenses, are not flagged.
