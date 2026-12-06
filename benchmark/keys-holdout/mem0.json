@@ -1,0 +1,449 @@
+{
+ "repo": "mem0ai__mem0",
+ "url": "https://github.com/mem0ai/mem0",
+ "scope": [
+  "."
+ ],
+ "required": [
+  {
+   "id": "gpt-5-mini",
+   "aliases": [
+    "openai/gpt-5-mini"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "mem0/llms/openai.py:40",
+    "mem0/llms/openai_structured.py:15",
+    "mem0/llms/azure_openai.py:44",
+    "mem0/llms/azure_openai_structured.py:22",
+    "mem0/llms/litellm.py:21",
+    "mem0/configs/rerankers/llm.py:23",
+    "mem0/reranker/llm_reranker.py:30",
+    "integrations/hermes-plugin-mem0/_openai_llm.py:31",
+    "integrations/hermes-plugin-mem0/_oss_providers.py:11",
+    "server/main.py:117"
+   ]
+  },
+  {
+   "id": "gpt-4.1-nano-2025-04-14",
+   "aliases": [
+    "gpt-4.1-nano"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/misc/diet_assistant_voice_cartesia.py:40",
+    "examples/misc/fitness_checker.py:21",
+    "examples/misc/multillm_memory.py:37",
+    "examples/misc/personalized_search.py:38",
+    "examples/misc/personal_assistant_agno.py:24",
+    "examples/multiagents/llamaindex_learning_system.py:45",
+    "examples/graph-db-demo/kuzu-example.ipynb:cell14"
+   ]
+  },
+  {
+   "id": "gpt-4o",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/notebooks/mem0-autogen.ipynb:cell2"
+   ]
+  },
+  {
+   "id": "text-embedding-3-small",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "mem0/embeddings/openai.py:15",
+    "examples/misc/vllm_example.py:39",
+    "integrations/hermes-plugin-mem0/_oss_providers.py:16",
+    "server/main.py:118"
+   ]
+  },
+  {
+   "id": "text-embedding-3-large",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "integrations/hermes-plugin-mem0/_oss_providers.py:31",
+    "examples/graph-db-demo/kuzu-example.ipynb:cell5",
+    "examples/graph-db-demo/memgraph-example.ipynb:cell5",
+    "examples/graph-db-demo/neo4j-example.ipynb:cell5"
+   ]
+  },
+  {
+   "id": "text-embedding-ada-002",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "integrations/hermes-plugin-mem0/_oss_providers.py:31"
+   ]
+  },
+  {
+   "id": "claude-sonnet-4-6",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "mem0/llms/anthropic.py:38"
+   ]
+  },
+  {
+   "id": "claude-3-5-sonnet-20241022",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/misc/multillm_memory.py:41"
+   ]
+  },
+  {
+   "id": "claude-3-5-sonnet-latest",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/notebooks/customer-support-chatbot.ipynb:cell1"
+   ]
+  },
+  {
+   "id": "anthropic.claude-3-5-sonnet-20240620-v1:0",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "mem0/configs/llms/aws_bedrock.py:53"
+   ]
+  },
+  {
+   "id": "us.anthropic.claude-sonnet-4-20250514-v1:0",
+   "aliases": [
+    "anthropic.claude-sonnet-4-20250514-v1:0",
+    "claude-sonnet-4-20250514"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/misc/strands_agent_aws_elasticache_neptune.py:61"
+   ]
+  },
+  {
+   "id": "us.anthropic.claude-3-7-sonnet-20250219-v1:0",
+   "aliases": [
+    "anthropic.claude-3-7-sonnet-20250219-v1:0",
+    "claude-3-7-sonnet-20250219"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/graph-db-demo/neptune-db-example.ipynb:cell5",
+    "examples/graph-db-demo/neptune-example.ipynb:cell5"
+   ]
+  },
+  {
+   "id": "amazon.titan-embed-text-v2:0",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/misc/strands_agent_aws_elasticache_neptune.py:55",
+    "examples/graph-db-demo/neptune-db-example.ipynb:cell5",
+    "examples/graph-db-demo/neptune-example.ipynb:cell5"
+   ]
+  },
+  {
+   "id": "amazon.titan-embed-text-v1",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "mem0/embeddings/aws_bedrock.py:25"
+   ]
+  },
+  {
+   "id": "gemini-1.5-flash",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/misc/healthcare_assistant_google_adk.py:77"
+   ]
+  },
+  {
+   "id": "gemini-2.0-flash",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "mem0/llms/gemini.py:37"
+   ]
+  },
+  {
+   "id": "models/gemini-embedding-001",
+   "aliases": [
+    "gemini-embedding-001"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "mem0/embeddings/gemini.py:15"
+   ]
+  },
+  {
+   "id": "gemini-embedding-001",
+   "aliases": [
+    "models/gemini-embedding-001"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "mem0/embeddings/vertexai.py:15"
+   ]
+  },
+  {
+   "id": "grok-3-beta",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/misc/movie_recommendation_grok3.py:23",
+    "examples/misc/movie_recommendation_grok3.py:55"
+   ]
+  },
+  {
+   "id": "grok-4.3",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "mem0/llms/xai.py:37"
+   ]
+  },
+  {
+   "id": "all-MiniLM-L6-v2",
+   "aliases": [
+    "sentence-transformers/all-MiniLM-L6-v2"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/misc/movie_recommendation_grok3.py:31"
+   ]
+  },
+  {
+   "id": "whisper-1",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/misc/voice_assistant_elevenlabs.py:150"
+   ]
+  },
+  {
+   "id": "eleven_multilingual_v2",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/misc/voice_assistant_elevenlabs.py:199"
+   ]
+  },
+  {
+   "id": "Qwen/Qwen2.5-32B-Instruct",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "mem0/llms/vllm.py:37",
+    "examples/misc/vllm_example.py:32"
+   ]
+  },
+  {
+   "id": "llama3.1:8b",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "integrations/hermes-plugin-mem0/_oss_providers.py:12"
+   ]
+  },
+  {
+   "id": "llama3.1:70b",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "mem0/llms/ollama.py:39"
+   ]
+  },
+  {
+   "id": "nomic-embed-text",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "mem0/embeddings/ollama.py:16",
+    "integrations/hermes-plugin-mem0/_oss_providers.py:17"
+   ]
+  },
+  {
+   "id": "nomic-ai/nomic-embed-text-v1.5-GGUF/nomic-embed-text-v1.5.f16.gguf",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "mem0/embeddings/lmstudio.py:13"
+   ]
+  },
+  {
+   "id": "lmstudio-community/Meta-Llama-3.1-70B-Instruct-GGUF/Meta-Llama-3.1-70B-Instruct-IQ2_M.gguf",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "mem0/llms/lmstudio.py:37"
+   ]
+  },
+  {
+   "id": "multi-qa-MiniLM-L6-cos-v1",
+   "aliases": [
+    "sentence-transformers/multi-qa-MiniLM-L6-cos-v1"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "mem0/embeddings/huggingface.py:25"
+   ]
+  },
+  {
+   "id": "intfloat/multilingual-e5-large-instruct",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "mem0/embeddings/together.py:14"
+   ]
+  },
+  {
+   "id": "thenlper/gte-large",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "mem0/embeddings/fastembed.py:15"
+   ]
+  },
+  {
+   "id": "deepseek-chat",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "mem0/llms/deepseek.py:37"
+   ]
+  },
+  {
+   "id": "llama-3.3-70b-versatile",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "mem0/llms/groq.py:23"
+   ]
+  },
+  {
+   "id": "MiniMax-M2.7",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "mem0/llms/minimax.py:37"
+   ]
+  },
+  {
+   "id": "MiniMaxAI/MiniMax-M3",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "mem0/llms/together.py:20"
+   ]
+  },
+  {
+   "id": "sarvam-m",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "mem0/llms/sarvam.py:16"
+   ]
+  },
+  {
+   "id": "rerank-v3.5",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "mem0/configs/rerankers/cohere.py:14"
+   ]
+  },
+  {
+   "id": "BAAI/bge-reranker-base",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "mem0/configs/rerankers/huggingface.py:13",
+    "mem0/reranker/huggingface_reranker.py:40"
+   ]
+  },
+  {
+   "id": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "mem0/configs/rerankers/sentence_transformer.py:13",
+    "mem0/reranker/sentence_transformer_reranker.py:41"
+   ]
+  },
+  {
+   "id": "zerank-1",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "mem0/configs/rerankers/zero_entropy.py:18",
+    "mem0/reranker/zero_entropy_reranker.py:34"
+   ]
+  },
+  {
+   "id": "Qdrant/bm25",
+   "aliases": [],
+   "v01": true,
+   "note": "fastembed sparse model",
+   "locations": [
+    "mem0/vector_stores/qdrant.py:115"
+   ]
+  }
+ ],
+ "optional": [
+  "tei",
+  "o1",
+  "o1-preview",
+  "o3-mini",
+  "o3",
+  "gpt-5",
+  "gpt-5o",
+  "gpt-5o-mini",
+  "gpt-5o-micro",
+  "gpt-6",
+  "zerank-1-small",
+  "gpt-5.4-nano-2026-03-17"
+ ]
+}
