@@ -64,6 +64,47 @@ y = settings.get("name", "side-note")
         self.assertEqual(values, ["community", "no"])
 
 
+class ContextTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+
+    def test_compose_defaults(self):
+        (self.root / "docker-compose.yml").write_text("""
+services:
+  embed:
+    command: >
+      --model ${VLLM_EMBED_MODEL:-BAAI/bge-m3}
+      --port ${PORT:-8000}
+  rerank:
+    command:
+      - --model
+      - ${VLLM_RERANK_MODEL:-BAAI/bge-reranker-v2-m3}
+    # ${OTHER_MODEL:-skip/this-one}
+""", encoding="utf-8")
+        result = scan(self.root)
+        self.assertEqual([(c.provider, c.id) for c in result.components],
+                         [("hf-style", "BAAI/bge-m3"), ("hf-style", "BAAI/bge-reranker-v2-m3")])
+
+    def test_mentions_do_not_raise_retirement_warnings(self):
+        (self.root / "a.py").write_text('''
+def prefetch(models=None):
+    import tiktoken
+    if models is None:
+        models = ["gpt-4", "text-embedding-ada-002"]
+    return tiktoken
+RESPONSES = {200: {"content": {"example": {"configuration": {"llm_model": "gpt-3.5-turbo"}}}}}
+client.chat(model="gpt-4")
+other = {"llm_model": "o1-mini"}
+''', encoding="utf-8")
+        result = scan(self.root, today=__import__("datetime").date(2030, 1, 1))
+        self.assertEqual(sorted(c.id for c in result.components),
+                         ["gpt-3.5-turbo", "gpt-4", "o1-mini", "text-embedding-ada-002"])  # still listed as models
+        warned = sorted((f.model, f.evidence.line) for f in result.findings if f.rule == "retired-model")
+        self.assertEqual(warned, [("gpt-4", 8), ("o1-mini", 9)])  # only real uses
+
+
 class ShippedModelListTest(unittest.TestCase):
     def test_list_is_well_formed(self):
         data = known.data()

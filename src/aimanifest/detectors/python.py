@@ -20,6 +20,8 @@ NOT_MODEL_REPOS = {"dataset", "space"}
 NO_REVISION_LIBRARIES = {"nemo"}
 COMMIT_SHA = re.compile(r"[0-9a-f]{40}")
 ENV_NAME = re.compile(r"[A-Z][A-Z0-9_]*")
+REFERENCE = ".reference"  # ends the rule of a mention that is not a call, e.g. in a sample API response
+EXAMPLE_KEYS = {"example", "examples"}
 # a name that says it holds several models: MODELS, _MODELS, models_by_size, get_available_embedding_models
 MODELS_NAME = re.compile(r"(?:^|_)models(?:_|$)", re.IGNORECASE)
 # notebook cells whose body is a shell script
@@ -220,6 +222,8 @@ class _Visitor(ast.NodeVisitor):
         self.unresolved = set()  # lines
         self.issues = set()      # (line, rule, severity, model or None)
         self.functions = []
+        self.tokenizers = []     # per function: does it use tiktoken?
+        self.example = 0         # depth inside an "example" entry of a dictionary
         self.scopes = []         # variable bindings, outermost first
         self.attributes = []     # self.x bindings of the enclosing classes
         self.imported = {}       # local module alias -> (file, constants)
@@ -237,6 +241,10 @@ class _Visitor(ast.NodeVisitor):
         for literal in _literals(node):
             self.accept(literal.value, literal.lineno, rule, loader, hosted_only=hosted_only, clear=clear)
 
+    def mention(self) -> str:
+        """REFERENCE when the code only mentions a name: a sample response, or a list for a tokenizer."""
+        return REFERENCE if self.example or (self.tokenizers and self.tokenizers[-1]) else ""
+
     def listed_collection(self, node):
         """Items of a collection of models, e.g. the keys of {"voyage-3-large": {...}}. Listed names only."""
         if isinstance(node, ast.Dict):
@@ -248,7 +256,7 @@ class _Visitor(ast.NodeVisitor):
         for item in items:
             value = None if item is None else _text(item)
             if value is not None and known.match(value):
-                self.accept(value, item.lineno, "python.listed-collection")
+                self.accept(value, item.lineno, "python.listed-collection" + self.mention())
 
     def lookup(self, node):
         if isinstance(node, ast.Name):
@@ -422,10 +430,12 @@ class _Visitor(ast.NodeVisitor):
         self.remote_code(name, value, getattr(value, "lineno", 0))
         if MODELS_NAME.search(name):
             self.listed_collection(value)
+        # names in sample API responses, and lists of names for a tokenizer, are mentioned rather than called
+        rule = "python.assignment" + self.mention()
         if is_model_key(name):
-            self.take(value, "python.assignment", clear=direct and bool(CLEAR_KEY.search(name)))
+            self.take(value, rule, clear=direct and bool(CLEAR_KEY.search(name)))
         elif name.lower() in HOSTED_ONLY_KEYS or name.lower().startswith("models_to_"):
-            self.take(value, "python.assignment", hosted_only=True)
+            self.take(value, rule, hosted_only=True)
 
     def visit_Assign(self, node):
         for target in node.targets:
@@ -451,7 +461,13 @@ class _Visitor(ast.NodeVisitor):
         for key, value in zip(node.keys, node.values):
             if key is not None:
                 self.assigned(_text(key) or "", value)
-        self.generic_visit(node)
+        for key, value in zip(node.keys, node.values):
+            if key is not None:
+                self.visit(key)
+            sample = key is not None and (_text(key) or "").lower() in EXAMPLE_KEYS
+            self.example += sample
+            self.visit(value)
+            self.example -= sample
 
     def visit_FunctionDef(self, node):
         args = node.args.posonlyargs + node.args.args
@@ -460,9 +476,14 @@ class _Visitor(ast.NodeVisitor):
         for arg, default in pairs:
             self.assigned(arg.arg, default)
         self.functions.append(node.name)
+        self.tokenizers.append(any(
+            isinstance(n, (ast.Import, ast.ImportFrom))
+            and "tiktoken" in [(getattr(n, "module", None) or "").split(".")[0]] + [a.name.split(".")[0] for a in n.names]
+            for n in _walk_scope(node.body)))
         self.scopes.append(_bindings(node.body, node.args))
         self.generic_visit(node)
         self.scopes.pop()
+        self.tokenizers.pop()
         self.functions.pop()
 
     visit_AsyncFunctionDef = visit_FunctionDef

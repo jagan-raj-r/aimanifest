@@ -69,8 +69,10 @@ def check(components: list[Component], today: datetime.date) -> list[Finding]:
             found.append(_status(entry, models, today))
         if component.provider not in NOT_HOSTED and component.id.lower().endswith(FLOATING):
             found.append(("floating-model", "medium", None))
+        # a name that is only mentioned (a sample response, a tokenizer list) is not a request that can fail
+        called = [e for e in component.evidence if not e.rule.endswith(".reference")]
         for rule, severity, note in found:
-            findings += [Finding(rule, severity, e, component.id, note=note) for e in component.evidence]
+            findings += [Finding(rule, severity, e, component.id, note=note) for e in called]
     return findings
 
 

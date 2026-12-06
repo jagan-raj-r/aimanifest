@@ -5,12 +5,21 @@ from ..core import known
 from .names import API_URL, FILE_SUFFIXES, HOSTED_ONLY_KEYS, classify, hosted_provider, is_model_key, unfamiliar
 
 YAML_PAIR = re.compile(r"""^\s*(?:-\s+)?["']?([\w.-]+)["']?\s*:\s*["']?([^\s"'#]+)["']?\s*(?:#.*)?$""")
+# ${MODEL:=name} and ${MODEL:-name}
+DEFAULTED = re.compile(r"[$][{]([A-Za-z_][A-Za-z0-9_]*):[=-]([A-Za-z0-9][A-Za-z0-9_./:-]*)[}]")
 
 
 def scan_yaml(source: str):
     """Return [(line, provider, id, rule)] for 'model-like key: name' lines."""
     found = []
     for number, line in enumerate(source.split("\n"), 1):
+        if line.lstrip().startswith("#"):
+            continue
+        # docker compose: --model ${VLLM_EMBED_MODEL:-BAAI/bge-m3}
+        for variable, value in DEFAULTED.findall(line):
+            result = (classify(value) or known.match(value) or unfamiliar(value)) if is_model_key(variable) else None
+            if result:
+                found.append((number, *result, "yaml.default"))
         match = YAML_PAIR.match(line.rstrip("\r"))
         if not match:
             continue
@@ -24,8 +33,6 @@ def scan_yaml(source: str):
 ASSIGNMENT = re.compile(r"""(?<![\w$-])([A-Za-z_]\w*)=(["']?)([A-Za-z0-9][\w./:-]*)\2(?=\s|;|$)""")
 OPTION = re.compile(r"""(--[\w-]+)(?:\s+|=)["']?([A-Za-z0-9][\w./:-]*)["']?(?=\s|;|$)""")
 HF_DOWNLOAD = re.compile(r"""\b(?:huggingface-cli|hf)\s+download\s+["']?([\w.-]+/[\w.-]+)""")
-# ${MODEL:=name} and ${MODEL:-name}
-DEFAULTED = re.compile(r"[$][{]([A-Za-z_][A-Za-z0-9_]*):[=-]([A-Za-z0-9][A-Za-z0-9_./:-]*)[}]")
 DOWNLOAD = re.compile(r"\b(?:wget|curl)\b")
 URL = re.compile(r"""https?://[^\s"'<>|;)]+""")
 WEIGHTS = (".safetensors", ".gguf", ".onnx", ".pt", ".pth", ".ckpt", ".nemo", ".tflite")
