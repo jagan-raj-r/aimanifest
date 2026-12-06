@@ -103,6 +103,17 @@ def _is_fixed(node) -> bool:
     return False
 
 
+def _membership_names(body) -> set:
+    """Names tested with `x in name` or `x not in name` somewhere in a scope."""
+    found = set()
+    for node in _walk_scope(body):
+        if isinstance(node, ast.Compare):
+            for op, right in zip(node.ops, node.comparators):
+                if isinstance(op, (ast.In, ast.NotIn)) and isinstance(right, ast.Name):
+                    found.add(right.id)
+    return found
+
+
 class _Binding:
     """What the code assigns to one variable."""
 
@@ -223,6 +234,7 @@ class _Visitor(ast.NodeVisitor):
         self.issues = set()      # (line, rule, severity, model or None)
         self.functions = []
         self.tokenizers = []     # per function: does it use tiktoken?
+        self.membership = []     # per scope: names used on the right of `in`
         self.example = 0         # depth inside an "example" entry of a dictionary
         self.scopes = []         # variable bindings, outermost first
         self.attributes = []     # self.x bindings of the enclosing classes
@@ -245,8 +257,10 @@ class _Visitor(ast.NodeVisitor):
         """REFERENCE when the code only mentions a name: a sample response, or a list for a tokenizer."""
         return REFERENCE if self.example or (self.tokenizers and self.tokenizers[-1]) else ""
 
-    def listed_collection(self, node):
+    def listed_collection(self, node, suffix=None):
         """Items of a collection of models, e.g. the keys of {"voyage-3-large": {...}}. Listed names only."""
+        # a table of names says what exists, not that a request is made, so it raises no retirement warning
+        suffix = REFERENCE if suffix is None else suffix
         if isinstance(node, ast.Dict):
             items = node.keys
         elif isinstance(node, (ast.List, ast.Tuple, ast.Set)):
@@ -256,7 +270,7 @@ class _Visitor(ast.NodeVisitor):
         for item in items:
             value = None if item is None else _text(item)
             if value is not None and known.match(value):
-                self.accept(value, item.lineno, "python.listed-collection" + self.mention())
+                self.accept(value, item.lineno, "python.listed-collection" + suffix)
 
     def lookup(self, node):
         if isinstance(node, ast.Name):
@@ -342,7 +356,9 @@ class _Visitor(ast.NodeVisitor):
 
     def visit_Module(self, node):
         self.scopes.append(_bindings(node.body))
+        self.membership.append(_membership_names(node.body))
         self.generic_visit(node)
+        self.membership.pop()
         self.scopes.pop()
 
     def visit_ImportFrom(self, node):
@@ -428,14 +444,16 @@ class _Visitor(ast.NodeVisitor):
 
     def assigned(self, name, value, direct=False):
         self.remote_code(name, value, getattr(value, "lineno", 0))
-        if MODELS_NAME.search(name):
-            self.listed_collection(value)
-        # names in sample API responses, and lists of names for a tokenizer, are mentioned rather than called
-        rule = "python.assignment" + self.mention()
+        # names in sample API responses, and lists of names for a tokenizer, are mentioned rather than called;
+        # so is a collection used for `x in names`, which classifies models without calling them
+        sorting = bool(self.membership) and name in self.membership[-1]
+        rule = "python.assignment" + (REFERENCE if sorting else self.mention())
         if is_model_key(name):
             self.take(value, rule, clear=direct and bool(CLEAR_KEY.search(name)))
         elif name.lower() in HOSTED_ONLY_KEYS or name.lower().startswith("models_to_"):
             self.take(value, rule, hosted_only=True)
+        if MODELS_NAME.search(name):  # after the above, so a name that is also a plain setting keeps its rule
+            self.listed_collection(value)
 
     def visit_Assign(self, node):
         for target in node.targets:
@@ -460,7 +478,12 @@ class _Visitor(ast.NodeVisitor):
                 self.modules.aliases.add(alias.lower())
         for key, value in zip(node.keys, node.values):
             if key is not None:
-                self.assigned(_text(key) or "", value)
+                # {"model": "all-MiniLM-L6-v2"} is a model setting, so an unfamiliar name counts
+                self.assigned(_text(key) or "", value, direct=True)
+        # a table with several listed names as keys is a table of models, e.g. {"text-embedding-3-small": 1536, ...}
+        keys = [_text(k) for k in node.keys if k is not None]
+        if sum(1 for k in keys if k and known.match(k)) >= 2:
+            self.listed_collection(node)
         for key, value in zip(node.keys, node.values):
             if key is not None:
                 self.visit(key)
@@ -481,7 +504,9 @@ class _Visitor(ast.NodeVisitor):
             and "tiktoken" in [(getattr(n, "module", None) or "").split(".")[0]] + [a.name.split(".")[0] for a in n.names]
             for n in _walk_scope(node.body)))
         self.scopes.append(_bindings(node.body, node.args))
+        self.membership.append(_membership_names(node.body))
         self.generic_visit(node)
+        self.membership.pop()
         self.scopes.pop()
         self.tokenizers.pop()
         self.functions.pop()

@@ -18,7 +18,9 @@ MODEL_KEY = re.compile(
     r"|repo_id|(?:default|pretrained)_checkpoint)$", re.IGNORECASE)
 # settings so clearly about one model that an unfamiliar name is still reported
 CLEAR_KEY = re.compile(r"(?:^|_)(?:model|model_id)$|^model_name$", re.IGNORECASE)
-UNFAMILIAR = re.compile(r"(?=.*[0-9])[a-z][a-z0-9]*(?:-[a-z0-9.]+)*-[a-z0-9.]*[a-z0-9]")
+# words joined by - or _, with a digit somewhere: all-MiniLM-L6-v2, eleven_multilingual_v2
+UNFAMILIAR = re.compile(r"(?=.*[0-9])[a-z][a-z0-9]*(?:[-_][a-z0-9.]+)*[-_][a-z0-9.]*[a-z0-9]", re.IGNORECASE)
+GGUF_PATH = re.compile(r"[\w.-]+/[\w.-]+/[\w.-]+\.gguf", re.IGNORECASE)
 PLACEHOLDERS = ("my-", "your-", "test-", "fake-", "mock-", "dummy-", "example-", "custom-")
 # model names inside REST URLs
 API_URL = re.compile(r"generativelanguage[.]googleapis[.]com/v[0-9a-z]+/models/([a-z][a-z0-9.-]*[a-z0-9])")
@@ -82,8 +84,10 @@ def unfamiliar(value: str) -> tuple[str, str] | None:
         if re.fullmatch(r"[a-z][a-z0-9.-]*-[a-z0-9.-]*[a-z0-9]", rest):
             return "google", rest
         return None
-    if (UNFAMILIAR.fullmatch(value) and not value.startswith(PLACEHOLDERS)
-            and not value.endswith(FILE_SUFFIXES)):
+    if GGUF_PATH.fullmatch(value):  # LM Studio names a model by org/repo/file.gguf
+        return "unknown", value
+    if (UNFAMILIAR.fullmatch(value) and not value.lower().startswith(PLACEHOLDERS)
+            and not value.lower().endswith(FILE_SUFFIXES)):
         return "unknown", value
     return None
 

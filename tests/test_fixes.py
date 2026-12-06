@@ -1,3 +1,4 @@
+import datetime
 import io
 import json
 import tempfile
@@ -75,7 +76,7 @@ tokenizer = "fast-bpe-2"
 settings = {"model": "thing-7"}
 ''')
         # lyria-3.5 is on Google's own model list, which names the provider
-        self.assertEqual(self.models(), [("google", "genie-4"), ("google", "lyria-3.5")])
+        self.assertEqual(self.models(), [("google", "genie-4"), ("google", "lyria-3.5"), ("unknown", "thing-7")])
 
     def test_comments_are_not_scanned(self):
         write(self.root, "a.py", 'MODEL_ID = "gpt-4o"  # @param ["gpt-4.1", "gpt-5"]\n')
@@ -118,6 +119,45 @@ models = [{"model_name": "model-group-1", "litellm_params": {"model": "gpt-4o-mi
         write(self.root, "b.yaml", "model: together_ai/meta-llama/Llama-3.3-70B-Instruct-Turbo\n")
         self.assertEqual(self.models(), [("openrouter", "meta-llama/llama-3.1-70b-instruct:free"),
                                          ("together", "meta-llama/Llama-3.3-70B-Instruct-Turbo")])
+
+
+class MoreShapesTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+
+    def scan(self, source):
+        write(self.root, "a.py", source)
+        return scan(self.root, today=datetime.date(2030, 1, 1))
+
+    def test_capitals_underscores_gguf_paths_and_tables(self):
+        result = self.scan('''
+self.config.model = self.config.model or "multi-qa-MiniLM-L6-cos-v1"
+params = {"model": "all-MiniLM-L6-v2", "dims": 3}
+tts = speak(text, model_id="eleven_multilingual_v2")
+self.config.model = self.config.model or "nomic-ai/nomic-embed-text-v1.5-GGUF/nomic-embed-text-v1.5.f16.gguf"
+KNOWN_DIMS = {"text-embedding-3-small": 1536, "text-embedding-ada-002": 1536, "other": 2}
+role = "Not-A-Model-1"
+unrelated = {"text-embedding-3-large": 1}
+''')
+        self.assertEqual(sorted(c.id for c in result.components), sorted([
+            "multi-qa-MiniLM-L6-cos-v1", "all-MiniLM-L6-v2", "eleven_multilingual_v2",
+            "nomic-ai/nomic-embed-text-v1.5-GGUF/nomic-embed-text-v1.5.f16.gguf",
+            "text-embedding-3-small", "text-embedding-ada-002"]))
+
+    def test_a_set_used_to_classify_models_gets_no_retirement_warning(self):
+        result = self.scan('''
+def is_reasoning(model):
+    reasoning_models = {"o1", "o3-mini", "gpt-5"}
+    return model in reasoning_models
+
+def call():
+    client.chat(model="o1")
+''')
+        self.assertEqual(sorted(c.id for c in result.components), ["gpt-5", "o1", "o3-mini"])
+        self.assertEqual([(f.model, f.evidence.line) for f in result.findings if f.rule == "retired-model"],
+                         [("o1", 7)])
 
 
 if __name__ == "__main__":
