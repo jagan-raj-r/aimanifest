@@ -4,13 +4,33 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "aimanifest"
-version = "0.1.0.dev0"
-description = "Know what AI is inside your code."
+version = "0.1.0"
+description = "Know what AI is inside your code: lists the AI models a codebase uses, with provider, location, risks and licenses."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE", "THIRD_PARTY.md"]
+authors = [{ name = "jagan-raj-r" }]
+keywords = ["ai-bom", "aibom", "sbom", "cyclonedx", "llm", "machine-learning", "supply-chain", "security", "huggingface"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Information Technology",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security",
+    "Topic :: Software Development :: Quality Assurance",
+]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/jagan-raj-r/aimanifest"
+Source = "https://github.com/jagan-raj-r/aimanifest"
+Issues = "https://github.com/jagan-raj-r/aimanifest/issues"
 
 [project.optional-dependencies]
 # only for running the tests: checks the output against the official CycloneDX schema
