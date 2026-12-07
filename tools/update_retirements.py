@@ -12,7 +12,7 @@ import json
 import pathlib
 import re
 import sys
-import urllib.request
+from fetch_page import fetch_page
 
 SOURCES = {
     "openai": "https://developers.openai.com/api/docs/deprecations.md",
@@ -141,9 +141,7 @@ def main():
         checked = datetime.date.today().isoformat()
         pages = {}
         for name, url in SOURCES.items():
-            request = urllib.request.Request(url, headers={"User-Agent": "aimanifest-updater"})
-            with urllib.request.urlopen(request, timeout=60) as response:
-                pages[name] = response.read().decode("utf-8")
+            pages[name] = fetch_page(url, 60)
     providers = {}
     for name, parse in (("openai", openai), ("anthropic", anthropic), ("google", google)):
         models = parse(pages[name])

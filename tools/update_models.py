@@ -14,7 +14,7 @@ import json
 import pathlib
 import re
 import sys
-import urllib.request
+from fetch_page import fetch_page
 
 RAW = "https://raw.githubusercontent.com/"
 OPENAI = RAW + "openai/openai-python/main/src/openai/types/"
@@ -108,9 +108,7 @@ def main():
         checked = datetime.date.today().isoformat()
         pages = {}
         for name, url in SOURCES.items():
-            request = urllib.request.Request(url, headers={"User-Agent": "aimanifest-updater"})
-            with urllib.request.urlopen(request, timeout=90) as response:
-                pages[name] = response.read().decode("utf-8")
+            pages[name] = fetch_page(url, 90)
     first = official(pages)
     second = {name: provider for name, provider in community(pages).items() if name not in first}
     document = {"checked": checked, "sources": list(SOURCES.values()),

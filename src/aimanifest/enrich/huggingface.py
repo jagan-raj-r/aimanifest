@@ -3,9 +3,11 @@
 Only the model name is sent, to huggingface.co, without any token. No weights are downloaded. Answers are
 cached so that repeat scans are faster. Everything returned is treated as untrusted text.
 """
+import http.client
 import json
 import os
 import re
+import tempfile
 import threading
 import time
 import urllib.error
@@ -90,38 +92,82 @@ def fetch(model_id: str) -> dict:
             raise Unavailable("unexpected answer")
         return parse(data)
     except urllib.error.HTTPError as error:
-        if error.code in (401, 403, 404):  # Hugging Face answers 401 for names that do not exist
+        # Hugging Face answers 401 for names that do not exist. A 403 can be a block or a limit, so it is
+        # not remembered as "not found".
+        if error.code in (401, 404):
             return {"status": "not-found"}
         raise (RateLimited if error.code == 429 else Unavailable)(f"HTTP {error.code}") from None
-    except (OSError, ValueError, RecursionError) as error:
+    except (OSError, ValueError, RecursionError, http.client.HTTPException) as error:
         raise Unavailable(type(error).__name__) from None
 
 
-def cache_file() -> Path:
-    folder = os.environ.get("AIMANIFEST_CACHE_DIR")
-    if not folder:
-        base = os.environ.get("LOCALAPPDATA") if os.name == "nt" else os.environ.get("XDG_CACHE_HOME")
-        folder = Path(base) / "aimanifest" if base else Path.home() / ".cache" / "aimanifest"
-    return Path(folder) / "huggingface-v2.json"  # change the number when the stored fields change
+def cache_file() -> Path | None:
+    """Where answers are kept, or None when there is no usable place (then nothing is cached)."""
+    try:
+        folder = os.environ.get("AIMANIFEST_CACHE_DIR")
+        if not folder:
+            base = os.environ.get("LOCALAPPDATA") if os.name == "nt" else os.environ.get("XDG_CACHE_HOME")
+            folder = Path(base) / "aimanifest" if base else Path.home() / ".cache" / "aimanifest"
+        return Path(folder) / "huggingface-v2.json"  # change the number when the stored fields change
+    except (RuntimeError, OSError, KeyError):  # no home folder
+        return None
 
 
-def _load_cache(path: Path, now: float) -> dict:
+def _valid(info) -> dict | None:
+    """A cached answer, checked again as carefully as a fresh one: the file may have been edited."""
+    if not isinstance(info, dict):
+        return None
+    if info.get("status") == "not-found":
+        return {"status": "not-found"}
+    if info.get("status") != "found":
+        return None
+    sha, link = _text(info.get("sha")), _text(info.get("licenseLink"))
+    custom = info.get("custom") is True
+    return {"status": "found", "id": _text(info.get("id")), "license": _text(info.get("license")),
+            "custom": custom, "licenseLink": link if custom and link and LINK.fullmatch(link) else None,
+            "sha": sha if sha and SHA.fullmatch(sha) else None, "gated": info.get("gated") is True,
+            "baseModels": _texts(info.get("baseModels")) if isinstance(info.get("baseModels"), list) else []}
+
+
+def _load_cache(path: Path | None, now: float) -> dict:
+    if path is None:
+        return {}
     try:
         stored = json.loads(path.read_text(encoding="utf-8"))
-        return {name: item for name, item in stored.items()
-                if now - item["at"] < KEEP[item["info"]["status"]]}
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        cache = {}
+        for name, item in stored.items():
+            try:
+                info, at = _valid(item["info"]), item["at"]
+                if (info and isinstance(name, str) and isinstance(at, (int, float)) and not isinstance(at, bool)
+                        and 0 <= now - at < KEEP[info["status"]]):
+                    cache[name] = {"at": at, "info": info}
+            except (KeyError, TypeError, AttributeError):
+                continue  # one damaged entry does not cost the others
+        return cache
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
         return {}  # a missing or damaged cache is simply rebuilt
 
 
-def _save_cache(path: Path, cache: dict):
+def _save_cache(path: Path | None, cache: dict):
+    """Write through a temporary file of its own, so two runs at once cannot leave a half-written cache."""
+    if path is None:
+        return
+    temporary = None
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = path.with_suffix(".tmp")
-        temporary.write_text(json.dumps(cache), encoding="utf-8")
-        temporary.replace(path)
-    except OSError:
+        handle, temporary = tempfile.mkstemp(dir=path.parent, prefix="huggingface-", suffix=".tmp")
+        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+            json.dump(cache, stream)
+        os.replace(temporary, path)
+        temporary = None
+    except (OSError, ValueError):
         pass  # the cache only saves time
+    finally:
+        if temporary:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
 
 
 def lookup(names: list[str], ask=fetch, path: Path | None = None, now: float | None = None):

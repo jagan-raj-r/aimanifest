@@ -105,7 +105,7 @@ Not flagged: values decided at run time (`trust_remote_code=args.trust`); restri
 aimanifest scan path/to/project --online
 ```
 
-For `hf-style` names this adds the declared license, whether access is gated, the current commit SHA and the declared base model. With `--online`, **model names are sent to huggingface.co**, including private ones in your code; code, file paths and tokens are not. No weights are downloaded. Answers are cached for 7 days (set `AIMANIFEST_CACHE_DIR` to move the cache), and a network failure leaves names marked `not checked`.
+For `hf-style` names this adds the declared license, whether access is gated, the current commit SHA and the declared base model. With `--online`, **model names are sent to huggingface.co**, including private ones in your code; code, file paths and tokens are not. No weights are downloaded. Answers are cached for 7 days, and 1 day for names not found (set `AIMANIFEST_CACHE_DIR` to move the cache; without a usable folder nothing is cached). A network failure, a block or a rate limit leaves names marked `not checked` and is never remembered as "not found".
 
 Licenses are what the model's author declared, not legal advice. The version shown is the current one, which is not necessarily what an unpinned load received earlier. Hosted models are not looked up.
 
