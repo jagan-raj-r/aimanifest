@@ -29,10 +29,10 @@ def _merge_unknown(components: dict):
         if key[0] != "unknown":
             served.setdefault(key[1], component)
     for key in [k for k in components if k[0] == "unknown"]:
-        known = served.get(key[1])
-        if known:
-            seen = {(e.file, e.cell, e.line) for e in known.evidence}
-            known.evidence += [e for e in components.pop(key).evidence if (e.file, e.cell, e.line) not in seen]
+        target = served.get(key[1])
+        if target:
+            seen = {(e.file, e.cell, e.line) for e in target.evidence}
+            target.evidence += [e for e in components.pop(key).evidence if (e.file, e.cell, e.line) not in seen]
 
 
 def _merge_short_names(components: dict):

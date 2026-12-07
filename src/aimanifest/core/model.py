@@ -15,8 +15,9 @@ class Evidence:
             text = f"{self.file}:{self.line}"
         else:
             text = f"{self.file} (cell {self.cell}, line {self.line})"
-        if self.defined and self.defined != f"{self.file}:{self.line}":
-            text += f"  [name set at {self.defined}]" if self.cell is None else ""
+        # for a notebook cell the line numbers of two cells are not comparable, so the origin is not shown
+        if self.cell is None and self.defined and self.defined != text:
+            text += f"  [name set at {self.defined}]"
         return text
 
 

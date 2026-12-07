@@ -76,7 +76,8 @@ def community(pages: dict) -> dict:
 
     dev = json.loads(pages["modelsdev.json"])
     for provider, details in dev.items():
-        for name in details.get("models", {}):
+        models = details.get("models") if isinstance(details, dict) else None
+        for name in models if isinstance(models, dict) else ():
             add(name, provider)
     lite = json.loads(pages["litellm.json"])
     for key, details in lite.items():

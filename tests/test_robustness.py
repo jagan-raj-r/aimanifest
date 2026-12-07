@@ -295,6 +295,19 @@ class OutputTest(unittest.TestCase):
         self.assertNotIn(chr(92) + "udcff", cyclonedx.render(result))
 
 
+class SmallTidyTest(unittest.TestCase):
+    def test_where_shows_the_origin_of_a_name_only_when_it_is_elsewhere(self):
+        from aimanifest.core.model import Evidence
+        self.assertEqual(Evidence("a.py", 3, "r", None, "b.py:1").where(), "a.py:3  [name set at b.py:1]")
+        self.assertEqual(Evidence("a.py", 3, "r", None, "a.py:3").where(), "a.py:3")
+        self.assertEqual(Evidence("a.ipynb", 3, "r", 2, "a.ipynb:9").where(), "a.ipynb (cell 2, line 3)")
+
+    def test_a_notebook_that_is_not_json_is_reported_once_and_clearly(self):
+        with tempfile.TemporaryDirectory() as folder:
+            write(folder, "a.ipynb", "{not json")
+            self.assertEqual(scan(Path(folder)).skipped, ["a.ipynb: JSONDecodeError"])
+
+
 class FileTypeTest(unittest.TestCase):
     def test_a_file_of_an_unsupported_type_is_refused(self):
         with tempfile.TemporaryDirectory() as folder:

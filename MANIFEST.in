@@ -1,0 +1,5 @@
+include CHANGELOG.md PLAN.md RELEASING.md TESTING.md THIRD_PARTY.md
+recursive-include tools *.py
+recursive-include tests *.py
+include benchmark/README.md benchmark/*.py
+recursive-include benchmark/helpers *.py

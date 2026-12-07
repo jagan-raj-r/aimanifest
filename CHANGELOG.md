@@ -11,4 +11,7 @@ First release.
 - `--online`: Hugging Face license, current version, gating and base model, with license warnings.
 - Saved list of known model names, in two levels (official and community).
 - CycloneDX 1.6 output, tested against the official schema.
-- `--fail-on` for CI.
+- `--fail-on` for CI, and `--strict` to fail when a file or folder could not be read.
+- Built for untrusted repositories: one bad file never stops a scan, a crash never uses exit code 1, links and
+  junctions are not followed, large and hostile inputs are bounded in time and memory, and everything skipped
+  is listed in the report and in the CycloneDX output.

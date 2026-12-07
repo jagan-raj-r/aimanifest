@@ -5,7 +5,6 @@ in pieces and the value of every "outputs" and "attachments" key is dropped as i
 the size limit applies to what remains: the code and text.
 """
 import io
-import json
 import re
 from pathlib import Path
 
@@ -126,6 +125,4 @@ def read_notebook(path: Path) -> str:
     if path.stat().st_size > MAX_FILE:
         raise ValueError("file larger than 500 MB")
     with path.open(encoding="utf-8-sig", errors="replace") as handle:
-        text = strip_outputs(handle)
-    json.loads(text)  # fail here, with a clear error, if the file is not valid
-    return text
+        return strip_outputs(handle)  # the caller parses it, and reports a file that is not valid JSON
