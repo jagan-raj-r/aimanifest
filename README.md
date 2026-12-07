@@ -155,7 +155,7 @@ pip install -e ".[dev]"
 python -m unittest discover -s tests
 ```
 
-Without the `dev` extra the CycloneDX schema tests are skipped. See [PLAN.md](https://github.com/jagan-raj-r/aimanifest/blob/main/PLAN.md) for the roadmap and [RELEASING.md](https://github.com/jagan-raj-r/aimanifest/blob/main/RELEASING.md) for release steps.
+Without the `dev` extra the CycloneDX schema tests are skipped. How accuracy is measured, and how to repeat each kind of test, is in [TESTING.md](https://github.com/jagan-raj-r/aimanifest/blob/main/TESTING.md). See [PLAN.md](https://github.com/jagan-raj-r/aimanifest/blob/main/PLAN.md) for the roadmap and [RELEASING.md](https://github.com/jagan-raj-r/aimanifest/blob/main/RELEASING.md) for release steps.
 
 ## License
 
