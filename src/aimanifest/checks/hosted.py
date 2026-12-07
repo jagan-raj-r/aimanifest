@@ -5,15 +5,17 @@ apply to the provider's own API. Cloud platforms that resell these models can us
 """
 import datetime
 import json
+import re
 from functools import cache
 from importlib import resources
 
-from ..core.model import Component, Finding
+from ..core.model import Component, Evidence, Finding
 
 SOON_DAYS = 30
 STALE_DAYS = 90
 FLOATING = ("-latest", ":latest")
-NOT_HOSTED = {"hf-style", "unknown", "download"}
+# not a hosted API: a local runtime has no provider-side "latest" and no provider retirement dates
+NOT_HOSTED = {"hf-style", "unknown", "download", "ollama"}
 
 
 @cache
@@ -58,6 +60,20 @@ def _status(entry: dict, models: dict, today: datetime.date):
     return "deprecated-model", "high" if left <= SOON_DAYS and not redirect else "medium", note
 
 
+def _sites(evidence: list) -> list:
+    """One place per name. A name held in a variable is reported where it is written, not at every use,
+    because that is where it is fixed."""
+    sites = {}
+    for e in evidence:
+        where = e
+        # "file:line" for a Python file, "file cell N:line" for a variable set in an earlier notebook cell
+        match = re.fullmatch(r"(.+?)(?: cell (\d+))?:(\d+)", e.defined or "")
+        if match:
+            where = Evidence(match[1], int(match[3]), e.rule, int(match[2]) if match[2] else e.cell)
+        sites.setdefault((where.file, where.cell, where.line), where)
+    return list(sites.values())
+
+
 def check(components: list[Component], today: datetime.date) -> list[Finding]:
     providers = retirements()["providers"]
     findings = []
@@ -70,7 +86,7 @@ def check(components: list[Component], today: datetime.date) -> list[Finding]:
         if component.provider not in NOT_HOSTED and component.id.lower().endswith(FLOATING):
             found.append(("floating-model", "medium", None))
         # a name that is only mentioned (a sample response, a tokenizer list) is not a request that can fail
-        called = [e for e in component.evidence if not e.rule.endswith(".reference")]
+        called = _sites([e for e in component.evidence if not e.rule.endswith(".reference")])
         for rule, severity, note in found:
             findings += [Finding(rule, severity, e, component.id, note=note) for e in called]
     return findings

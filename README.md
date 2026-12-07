@@ -55,7 +55,7 @@ Exit codes: 0 success, 1 a risk at or above `--fail-on` was found (or, with `--s
 
 | Source | What is reported |
 |---|---|
-| Python and notebooks | Hugging Face style names and hosted models (OpenAI, Anthropic, Google, AWS Bedrock and others), including names held in variables, imported constants, environment-variable defaults and tables of models |
+| Python and notebooks | Variables set in an earlier notebook cell are followed, and `!` shell lines are scanned for downloads. Hugging Face style names and hosted models (OpenAI, Anthropic, Google, AWS Bedrock and others), including names held in variables, imported constants, environment-variable defaults and tables of models |
 | YAML | Model settings such as `model: gpt-4o`, and Docker Compose defaults such as `${MODEL:-org/name}` |
 | Shell scripts | Model downloads and obvious model settings |
 | Weight files | Listed by name and size, never opened |
@@ -95,7 +95,7 @@ A list entry counts only where the code already suggests a model. The list is sa
 
 Retirement dates come from the official OpenAI, Anthropic and Google Gemini API pages, saved in the package; the report shows the date of that list. A model without a warning is not confirmed to be available, because older models can be missing from those pages. Cloud platforms such as Azure, Bedrock and Vertex AI set their own dates, so code using them can be warned wrongly. Rebuild the list with `python tools/update_retirements.py`.
 
-A name that is only mentioned, such as in a table of supported models, a sample API response or a tokenizer list, is reported as a model but raises no retirement warning.
+A name that is only mentioned, such as in a table of supported models, a sample API response, a tokenizer setting or a tokenizer list, is reported as a model but raises no retirement warning. A model written once and used in many places is warned about once, where it is written. Ollama tags such as `llama3:latest` are not flagged as floating, because Ollama is a local runtime.
 
 Not flagged: values decided at run time (`trust_remote_code=args.trust`); restrictions inside a named license, such as the Llama licenses. NeMo loaders are not asked for a revision because they do not take one. A local folder passed to a loader by a plain name can be mistaken for an unpinned model.
 

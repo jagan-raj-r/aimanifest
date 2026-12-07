@@ -9,7 +9,8 @@ import warnings
 from dataclasses import dataclass
 
 from ..core import known
-from .names import API_URL, CLEAR_KEY, HOSTED_ONLY_KEYS, classify, hosted_provider, is_model_key, unfamiliar
+from .names import (API_URL, CLEAR_KEY, HOSTED_ONLY_KEYS, classify, hosted_provider, is_model_key, is_tokenizer_key,
+                    unfamiliar)
 from .text import remote_code_lines, scan_shell
 
 # calls whose first argument names a model
@@ -225,8 +226,9 @@ class Modules:
 
 
 class _Visitor(ast.NodeVisitor):
-    def __init__(self, modules, relative, no_revision=None):
+    def __init__(self, modules, relative, no_revision=None, carry=None):
         self.modules = modules
+        self.carry = carry or {}  # variables set in earlier notebook cells
         self.no_revision = set() if no_revision is None else no_revision  # names imported from such libraries
         self.relative = relative
         self.found = {}          # (line, provider, id) -> Hit
@@ -355,7 +357,7 @@ class _Visitor(ast.NodeVisitor):
                 self.found.setdefault((node.lineno, "google", name), Hit(node.lineno, "google", name, "python.api-url"))
 
     def visit_Module(self, node):
-        self.scopes.append(_bindings(node.body))
+        self.scopes.append({**self.carry, **_bindings(node.body)})
         self.membership.append(_membership_names(node.body))
         self.generic_visit(node)
         self.membership.pop()
@@ -434,7 +436,8 @@ class _Visitor(ast.NodeVisitor):
             if not kw.arg or id(kw.value) in followed:
                 continue
             if is_model_key(kw.arg):
-                self.take(kw.value, "python.keyword", clear=bool(CLEAR_KEY.search(kw.arg)))
+                self.take(kw.value, "python.keyword" + (REFERENCE if is_tokenizer_key(kw.arg) else ""),
+                          clear=bool(CLEAR_KEY.search(kw.arg)))
                 binding = self.lookup(kw.value)
                 if binding is not None:
                     self.follow(binding, kw.value.lineno, "python.keyword.variable", False)
@@ -447,7 +450,7 @@ class _Visitor(ast.NodeVisitor):
         # names in sample API responses, and lists of names for a tokenizer, are mentioned rather than called;
         # so is a collection used for `x in names`, which classifies models without calling them
         sorting = bool(self.membership) and name in self.membership[-1]
-        rule = "python.assignment" + (REFERENCE if sorting else self.mention())
+        rule = "python.assignment" + (REFERENCE if sorting or is_tokenizer_key(name) else self.mention())
         if is_model_key(name):
             self.take(value, rule, clear=direct and bool(CLEAR_KEY.search(name)))
         elif name.lower() in HOSTED_ONLY_KEYS or name.lower().startswith("models_to_"):
@@ -542,11 +545,24 @@ NOTEBOOK_ONLY = re.compile(
 )
 
 
+STRING_OR_COMMENT = re.compile(r"""'[^']*'|"[^"]*"|#.*""")
+
+
+def _bracket_change(line: str) -> int:
+    """How much a line opens more brackets than it closes, ignoring one-line strings and comments."""
+    code = STRING_OR_COMMENT.sub("", line)
+    return sum(code.count(c) for c in "([{") - sum(code.count(c) for c in ")]}")
+
+
 def strip_magics(source: str) -> str:
     """Replace notebook magics and shell escapes with `pass`, keeping line numbers and indentation."""
-    lines, continued = source.split("\n"), False
+    lines, continued, depth = source.split("\n"), False, 0
     for index, line in enumerate(lines):
         text = line.lstrip()
+        inside = depth > 0  # a line inside brackets is a continuation: `% b)` is a remainder, not a magic
+        depth = max(0, depth + _bracket_change(line))
+        if inside:
+            continue
         if continued:
             continued = line.rstrip().endswith("\\")
             lines[index] = ""
@@ -562,9 +578,9 @@ def parse(source: str) -> ast.Module:
         return ast.parse(source)
 
 
-def scan_tree(tree, modules=None, relative="", no_revision=None):
+def scan_tree(tree, modules=None, relative="", no_revision=None, carry=None):
     """Return ([Hit], [unresolved lines], [(line, rule, severity, model, runtime)])."""
-    visitor = _Visitor(modules, relative, no_revision)
+    visitor = _Visitor(modules, relative, no_revision, carry)
     visitor.visit(tree)
     hits = sorted(visitor.found.values(), key=lambda h: (h.line, h.id))
     issues = sorted(visitor.issues, key=lambda i: (i[0], i[1], i[3] or ""))
@@ -575,6 +591,7 @@ def scan_notebook(source: str, modules=None, relative=""):
     """Return ([(cell, Hit)], [(cell, line)], failed cell count, [(cell, issue)])."""
     found, unresolved, failed, issues = [], [], 0, []
     no_revision = set()  # imports carry over from one cell to the next
+    carry = {}           # and so do variables
 
     def shell_flags(cell, lines):
         issues.extend((cell, (line, "remote-code", "high", None, False))
@@ -605,12 +622,19 @@ def scan_notebook(source: str, modules=None, relative=""):
         if first and first[0].startswith("%%") and first[0] not in PYTHON_CELL_MAGICS:
             continue  # an HTML or file-writing cell
         # `!command` lines are shell; blank the others so that line numbers stay the same
-        shell_flags(number, [x.lstrip()[1:] if x.lstrip().startswith("!") else "" for x in code.split("\n")])
+        shell = [x.lstrip()[1:] if x.lstrip().startswith("!") else "" for x in code.split("\n")]
+        shell_flags(number, shell)
+        if any(shell):  # `!huggingface-cli download org/x` and the like
+            found += [(number, Hit(line, provider, model_id, rule))
+                      for line, provider, model_id, rule in scan_shell("\n".join(shell), relative)]
         try:
-            hits, runtime, risks = scan_tree(parse(strip_magics(code)), modules, relative, no_revision)
+            tree = parse(strip_magics(code))
+            hits, runtime, risks = scan_tree(tree, modules, relative, no_revision, carry)
         except (SyntaxError, ValueError, RecursionError, MemoryError):
             failed += 1
             continue
+        for name, binding in _bindings(tree.body).items():
+            carry[name] = _from_file(binding, f"{relative} cell {number}")
         found += [(number, hit) for hit in hits]
         unresolved += [(number, line) for line in runtime]
         issues += [(number, issue) for issue in risks]

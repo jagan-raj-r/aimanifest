@@ -62,7 +62,7 @@ _ROUTES = {"anthropic": "anthropic", "gemini": "google", "vertex_ai": "google", 
 
 
 def hosted_provider(value: str) -> str | None:
-    if len(value) > MAX_NAME:
+    if len(value) > MAX_NAME or value.lower().endswith(FILE_SUFFIXES):  # "gpt-4-prompt.txt" is a file
         return None
     return next((provider for provider, pattern in _HOSTED if pattern.fullmatch(value)), None)
 
@@ -71,9 +71,19 @@ def is_repo_id(value: str) -> bool:
     if not REPO_ID.fullmatch(value):
         return False
     org, name = value.split("/")
-    return (org.lower() not in NOT_ORGS
+    # a folder such as "gpt-5/results" is an output path: the first part is a model, not an organisation,
+    # and the second is a folder name
+    return (org.lower() not in NOT_ORGS and name.lower() not in NOT_ORGS and hosted_provider(org) is None
             and not name.lower().endswith(FILE_SUFFIXES)
             and "path/to" not in value.lower())
+
+
+TOKENIZER_KEY = re.compile(r"(?:^|_)tokenizer(?:_|$)", re.IGNORECASE)
+
+
+def is_tokenizer_key(name: str) -> bool:
+    """A setting that names a tokenizer. A hosted model there is a name for counting tokens, not a request."""
+    return bool(TOKENIZER_KEY.search(name.lstrip("-").replace("-", "_")))
 
 
 def is_model_key(name: str) -> bool:

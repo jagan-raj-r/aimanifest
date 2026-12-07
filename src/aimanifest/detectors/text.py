@@ -2,7 +2,8 @@
 import re
 
 from ..core import known
-from .names import API_URL, FILE_SUFFIXES, HOSTED_ONLY_KEYS, classify, hosted_provider, is_model_key, unfamiliar
+from .names import (API_URL, FILE_SUFFIXES, HOSTED_ONLY_KEYS, classify, hosted_provider, is_model_key, is_tokenizer_key,
+                    unfamiliar)
 
 YAML_PAIR = re.compile(r"""^\s*(?:-\s+)?["']?([\w.-]+)["']?\s*:\s*["']?([^\s"'#]+)["']?\s*(?:#.*)?$""")
 # ${MODEL:=name} and ${MODEL:-name}
@@ -26,7 +27,7 @@ def scan_yaml(source: str):
         key = match[1].split(".")[-1]
         result = classify(match[2]) or known.match(match[2])
         if result and (is_model_key(key) or (key in HOSTED_ONLY_KEYS and hosted_provider(result[1]))):
-            found.append((number, *result, "yaml.key"))
+            found.append((number, *result, "yaml.key" + (".reference" if is_tokenizer_key(key) else "")))
     return found
 
 
