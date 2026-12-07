@@ -101,11 +101,13 @@ def strip_outputs(handle) -> str:
         if found != '"':
             keep(found)
             continue
-        parts = ['"']
+        parts, length = ['"'], 1
 
         def part(text):
+            nonlocal length
             parts.append(text)
-            if sum(map(len, parts[-1:])) > MAX_KEPT:
+            length += len(text)
+            if length > MAX_KEPT:  # stop while reading, not after the whole string is in memory
                 raise ValueError("code and text larger than 5 MB")
 
         stream.string(part)

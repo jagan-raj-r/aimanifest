@@ -12,6 +12,8 @@ from .notebook import read_notebook
 
 # the sentence-transformers library accepts its own models without the organisation
 SHORT_NAME_ORG = "sentence-transformers/"
+# parsed trees take about 20 times the size of the source; keep them only up to this much source
+KEEP_TREES_BYTES = 20 * 1024 * 1024
 # problems a file can cause that are expected; anything else is recorded as an internal error
 EXPECTED_ERRORS = (OSError, SyntaxError, ValueError, RecursionError, MemoryError)
 
@@ -22,8 +24,12 @@ class ScanError(Exception):
 
 def _merge_unknown(components: dict):
     """Fold an unfamiliar name into the same name where another line showed who serves it."""
+    served = {}
+    for key, component in components.items():
+        if key[0] != "unknown":
+            served.setdefault(key[1], component)
     for key in [k for k in components if k[0] == "unknown"]:
-        known = next((c for k, c in components.items() if k[0] != "unknown" and k[1] == key[1]), None)
+        known = served.get(key[1])
         if known:
             seen = {(e.file, e.cell, e.line) for e in known.evidence}
             known.evidence += [e for e in components.pop(key).evidence if (e.file, e.cell, e.line) not in seen]
@@ -41,7 +47,7 @@ def _merge_short_names(components: dict):
 def scan(root: Path, include_tests: bool = False, today: datetime.date | None = None) -> ScanResult:
     components: dict[tuple, Component] = {}
     weights, unresolved, skipped = [], [], []
-    sources, trees = [], {}
+    sources, parsed, trees, kept = [], set(), {}, 0
     findings = []
     modules = python.Modules()
     count = 0
@@ -88,8 +94,13 @@ def scan(root: Path, include_tests: bool = False, today: datetime.date | None = 
         sources.append((path, name))
         if path.suffix.lower() == ".py":
             try:
-                trees[name] = python.parse(read_text(path))
-                modules.add(name, trees[name])
+                source = read_text(path)
+                tree = python.parse(source)
+                modules.add(name, tree)
+                parsed.add(name)
+                if kept + len(source) <= KEEP_TREES_BYTES:  # beyond this the tree is parsed again later
+                    trees[name] = tree
+                    kept += len(source)
             except Exception as error:  # hostile input can raise anything
                 failed(name, error)
 
@@ -98,9 +109,9 @@ def scan(root: Path, include_tests: bool = False, today: datetime.date | None = 
         suffix = path.suffix.lower()
         try:
             if suffix == ".py":
-                if name not in trees:
+                if name not in parsed:
                     continue
-                hits, runtime, issues = python.scan_tree(trees[name], modules, name)
+                hits, runtime, issues = python.scan_tree(trees.get(name) or python.parse(read_text(path)), modules, name)
                 for issue in issues:
                     risk(name, issue)
                 for h in hits:

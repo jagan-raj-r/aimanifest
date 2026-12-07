@@ -194,6 +194,8 @@ The tool reads untrusted repositories, so it must not crash, hang or leak on hos
 
 Create each case in a temporary folder inside the test, run the scan, and assert it finishes quickly with a clear result.
 
+To measure time and memory for a size or speed case, run `python -m aimanifest scan DIR` and read the process's peak memory (on Windows, `Process.PeakWorkingSet64` in PowerShell; there is no `resource` module). Reference figures after the limits were added: a 23 MB real Python tree (NeMo) scans in about 19 s using about 540 MB; a 2 MB generated Python file takes a few seconds; a 100 MB notebook of outputs takes under 1 s. Covered by `tests/test_robustness.py`: crashes (group A) and size and speed (group B).
+
 ## Helper scripts
 
 | Script | Use |

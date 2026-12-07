@@ -9,6 +9,9 @@ SKIP_DIRS = {".git", ".hg", ".svn", ".github", "node_modules", "__pycache__", ".
              "site-packages", "dist", "build", ".tox", ".mypy_cache", ".pytest_cache"}
 TEST_DIRS = {"test", "tests"}
 MAX_BYTES = 5 * 1024 * 1024
+# a Python file is turned into a tree that takes about 200 times its size, and files this large are
+# nearly always generated data
+MAX_PYTHON_BYTES = 2 * 1024 * 1024
 
 
 def is_test_file(relative: Path) -> bool:
@@ -45,6 +48,7 @@ def find_files(root: Path, include_tests: bool = False):
 
 
 def read_text(path: Path) -> str:
-    if path.stat().st_size > MAX_BYTES:
-        raise ValueError("file larger than 5 MB")
+    limit = MAX_PYTHON_BYTES if path.suffix.lower() == ".py" else MAX_BYTES
+    if path.stat().st_size > limit:
+        raise ValueError(f"file larger than {limit // (1024 * 1024)} MB")
     return path.read_text(encoding="utf-8-sig", errors="replace")

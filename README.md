@@ -136,7 +136,7 @@ The benchmark and keys are in [`benchmark/`](https://github.com/jagan-raj-r/aima
 ## Privacy and safety
 
 - A normal scan makes no network calls. Only `--online` does, and it sends model names only.
-- Scanned code is parsed, never imported or executed. Symbolic links are not followed, and file sizes are limited.
+- Scanned code is parsed, never imported or executed. Symbolic links are not followed. A Python file over 2 MB, or another file over 5 MB, is skipped and listed in the report (notebook outputs are dropped before the limit is applied).
 - Terminal output strips control characters from scanned text.
 
 ## Limits

@@ -21,6 +21,8 @@ CLEAR_KEY = re.compile(r"(?:^|_)(?:model|model_id)$|^model_name$", re.IGNORECASE
 # words joined by - or _, with a digit somewhere: all-MiniLM-L6-v2, eleven_multilingual_v2
 UNFAMILIAR = re.compile(r"(?=.*[0-9])[a-z][a-z0-9]*(?:[-_][a-z0-9.]+)*[-_][a-z0-9.]*[a-z0-9]", re.IGNORECASE)
 GGUF_PATH = re.compile(r"[\w.-]+/[\w.-]+/[\w.-]+\.gguf", re.IGNORECASE)
+# no real model name is this long; longer strings are not tried, which also keeps the patterns fast
+MAX_NAME = 200
 PLACEHOLDERS = ("my-", "your-", "test-", "fake-", "mock-", "dummy-", "example-", "custom-")
 # model names inside REST URLs
 API_URL = re.compile(r"generativelanguage[.]googleapis[.]com/v[0-9a-z]+/models/([a-z][a-z0-9.-]*[a-z0-9])")
@@ -60,6 +62,8 @@ _ROUTES = {"anthropic": "anthropic", "gemini": "google", "vertex_ai": "google", 
 
 
 def hosted_provider(value: str) -> str | None:
+    if len(value) > MAX_NAME:
+        return None
     return next((provider for provider, pattern in _HOSTED if pattern.fullmatch(value)), None)
 
 
@@ -79,6 +83,8 @@ def is_model_key(name: str) -> bool:
 def unfamiliar(value: str) -> tuple[str, str] | None:
     """A name no pattern knows, used where the code clearly means a model."""
     value = value.strip()
+    if len(value) > MAX_NAME:
+        return None
     if value.startswith("models/"):  # the form Google's API uses
         rest = value.removeprefix("models/")
         if re.fullmatch(r"[a-z][a-z0-9.-]*-[a-z0-9.-]*[a-z0-9]", rest):
@@ -98,6 +104,8 @@ def classify(value: str, loader: bool = False) -> tuple[str, str] | None:
     `loader` means the string is the argument of a model loader, so a bare name is accepted.
     """
     value = value.strip()
+    if len(value) > MAX_NAME:
+        return None
     plain = value.removeprefix("models/") if value.startswith("models/gemini") else value
     provider = hosted_provider(plain)
     if provider:

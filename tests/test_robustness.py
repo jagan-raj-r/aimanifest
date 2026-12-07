@@ -107,6 +107,59 @@ class HostilePythonTest(unittest.TestCase):
         self.assertEqual([c.id for c in result.components], ["gpt-4o"])
 
 
+class SizeAndSpeedTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+
+    def test_very_long_strings_are_not_tried_as_names(self):
+        import time
+        from aimanifest.detectors import names
+        start = time.perf_counter()
+        for value in ("amazon.a" + "-" * 60000 + "!", "models/" + "a-" * 30000 + "!", "groq/" + "a" * 60000):
+            self.assertIsNone(names.hosted_provider(value))
+            self.assertIsNone(names.unfamiliar(value))
+            self.assertIsNone(names.classify(value))
+        self.assertLess(time.perf_counter() - start, 1.0)
+
+    def test_a_python_file_over_the_limit_is_skipped_with_the_limit_named(self):
+        write(self.root, "big.py", "x = 1\n" + "# pad\n" * 400000)
+        write(self.root, "ok.py", 'model = "gpt-4o"\n')
+        result = scan(self.root)
+        self.assertEqual([c.id for c in result.components], ["gpt-4o"])
+        self.assertEqual(result.skipped, ["big.py: file larger than 2 MB"])
+
+    def test_results_do_not_depend_on_whether_trees_are_kept(self):
+        write(self.root, "consts.py", 'NAME = "gpt-4o"\n')
+        write(self.root, "use.py", "from consts import NAME\nclient.create(model=NAME)\n")
+        kept = scan(self.root)
+        with mock.patch.object(scanner, "KEEP_TREES_BYTES", 0):
+            dropped = scan(self.root)
+        self.assertEqual([(c.id, [(e.file, e.line) for e in c.evidence]) for c in kept.components],
+                         [(c.id, [(e.file, e.line) for e in c.evidence]) for c in dropped.components])
+        self.assertTrue(kept.components)
+
+    def test_one_huge_notebook_string_is_refused_without_holding_it_all(self):
+        import tracemalloc
+        write(self.root, "a.ipynb", '{"cells":[{"cell_type":"code","source":["' + "a" * 30_000_000 + '"]}]}')
+        tracemalloc.start()
+        result = scan(self.root)
+        peak = tracemalloc.get_traced_memory()[1]
+        tracemalloc.stop()
+        self.assertEqual(result.skipped, ["a.ipynb: code and text larger than 5 MB"])
+        self.assertLess(peak, 40_000_000)
+
+    def test_many_unfamiliar_names_merge_quickly(self):
+        import time
+        lines = "".join(f'm{i} = dict(model="unk-model-{i}-v1")\n' for i in range(20000))
+        write(self.root, "many.py", lines)
+        start = time.perf_counter()
+        result = scan(self.root)
+        self.assertEqual(len(result.components), 20000)
+        self.assertLess(time.perf_counter() - start, 20)
+
+
 class FileTypeTest(unittest.TestCase):
     def test_a_file_of_an_unsupported_type_is_refused(self):
         with tempfile.TemporaryDirectory() as folder:
