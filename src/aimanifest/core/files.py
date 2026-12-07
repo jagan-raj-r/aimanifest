@@ -30,6 +30,7 @@ def is_weight_file(path: Path) -> bool:
             or (name.endswith(".bin") and name.startswith(("pytorch_model", "diffusion_pytorch_model"))))
 
 
+REPLACEMENT = chr(0xFFFD)
 REPARSE_POINT = 0x400  # Windows: a junction or another kind of redirect
 
 
@@ -40,6 +41,12 @@ def _link_kind(info: os.stat_result) -> str | None:
     if getattr(info, "st_file_attributes", 0) & REPARSE_POINT:
         return "junction or reparse point"
     return None
+
+
+def readable(name: str) -> str:
+    """A file name for the report. A name that is not valid UTF-8 reaches Python as lone surrogates,
+    which no JSON or terminal can carry, so each is shown as the replacement character."""
+    return "".join(REPLACEMENT if 0xD800 <= ord(c) <= 0xDFFF else c for c in name)
 
 
 def find_files(root: Path, include_tests: bool = False, note=None, ignored=None):
@@ -55,13 +62,13 @@ def find_files(root: Path, include_tests: bool = False, note=None, ignored=None)
         return
 
     def refused(error):  # os.walk could not list a folder
-        note(Path(error.filename or root).relative_to(root).as_posix() if error.filename else ".",
+        note(readable(Path(error.filename or root).relative_to(root).as_posix()) if error.filename else ".",
              f"folder could not be read ({type(error).__name__})")
 
     for folder, dirs, files in os.walk(root, followlinks=False, onerror=refused):
         keep = []
         for d in sorted(dirs):
-            relative = (Path(folder) / d).relative_to(root).as_posix()
+            relative = readable((Path(folder) / d).relative_to(root).as_posix())
             if d in SKIP_DIRS:
                 if d not in UNLISTED_DIRS:
                     ignored.append(relative)
@@ -86,13 +93,13 @@ def find_files(root: Path, include_tests: bool = False, note=None, ignored=None)
             try:
                 info = path.lstat()
             except OSError as error:
-                note(relative.as_posix(), f"could not be inspected ({type(error).__name__})")
+                note(readable(relative.as_posix()), f"could not be inspected ({type(error).__name__})")
                 continue
             kind = _link_kind(info)
             if kind:
-                note(relative.as_posix(), f"{kind}, not followed")
+                note(readable(relative.as_posix()), f"{kind}, not followed")
             elif not stat.S_ISREG(info.st_mode):
-                note(relative.as_posix(), "not a regular file")
+                note(readable(relative.as_posix()), "not a regular file")
             else:
                 yield path, relative
 

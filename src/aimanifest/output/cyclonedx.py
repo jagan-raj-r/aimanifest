@@ -38,7 +38,7 @@ def _risk(finding: Finding) -> dict:
     value = {"rule": finding.rule, "severity": finding.severity, "file": e.file,
              "cell": e.cell, "line": e.line or None, "model": finding.model,
              "modelChosenAtRunTime": finding.runtime, "note": finding.note}
-    return {"name": "aimanifest:risk", "value": json.dumps({k: v for k, v in value.items() if v not in (None, False)})}
+    return {"name": "aimanifest:risk", "value": json.dumps({k: v for k, v in value.items() if v is not None and v is not False})}
 
 
 def _license(name: str) -> dict:

@@ -6,7 +6,7 @@ from ..checks import hosted
 from ..checks.rules import PICKLE_SUFFIXES, order
 from ..detectors import python, text
 from . import known
-from .files import SOURCE_SUFFIXES, find_files, is_weight_file, read_text
+from .files import SOURCE_SUFFIXES, find_files, is_weight_file, read_text, readable
 from .model import Component, Evidence, Finding, ScanResult, WeightFile
 from .notebook import read_notebook
 
@@ -80,7 +80,7 @@ def scan(root: Path, include_tests: bool = False, today: datetime.date | None = 
 
     # first pass: parse Python so that constants can be followed across files
     for path, relative in find_files(root, include_tests, lambda name, reason: skipped.append(f"{name}: {reason}"), ignored):
-        name = relative.as_posix()
+        name = readable(relative.as_posix())
         if is_weight_file(path):
             try:
                 weights.append(WeightFile(name, path.stat().st_size))

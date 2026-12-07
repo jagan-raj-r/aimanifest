@@ -266,6 +266,35 @@ class WhatIsReadTest(unittest.TestCase):
         self.assertIn(("aimanifest:ignored-folder", "node_modules"), properties)
 
 
+class OutputTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+
+    def test_a_risk_in_the_first_notebook_cell_keeps_its_cell_number(self):
+        from aimanifest.output import cyclonedx
+        code = 'm = AutoModel.from_pretrained("org/x", trust_remote_code=True)'
+        write(self.root, "a.ipynb", notebook([{"cell_type": "code", "source": code}]))
+        document = json.loads(cyclonedx.render(scan(self.root)))
+        risks = [json.loads(p["value"]) for c in document["components"] for p in c["properties"]
+                 if p["name"] == "aimanifest:risk"]
+        self.assertTrue(risks)
+        self.assertTrue(all(r["cell"] == 0 for r in risks), risks)
+
+    def test_a_file_name_that_is_not_valid_utf8_is_shown_with_replacement_characters(self):
+        from aimanifest.core import files
+        from aimanifest.output import cyclonedx
+        bad = "d" + chr(0xDCFF) + ".py"
+        path = write(self.root, "x.py", 'model = "gpt-4o"\n')
+        with mock.patch.object(scanner, "find_files", lambda *a, **k: iter([(path, Path(bad))])):
+            result = scan(self.root)
+        self.assertEqual(files.readable(bad), "d" + chr(0xFFFD) + ".py")
+        self.assertEqual(result.components[0].evidence[0].file, "d" + chr(0xFFFD) + ".py")
+        cyclonedx.render(result).encode("utf-8")  # must not fail
+        self.assertNotIn(chr(92) + "udcff", cyclonedx.render(result))
+
+
 class FileTypeTest(unittest.TestCase):
     def test_a_file_of_an_unsupported_type_is_refused(self):
         with tempfile.TemporaryDirectory() as folder:
