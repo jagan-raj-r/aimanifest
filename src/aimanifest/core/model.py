@@ -15,8 +15,9 @@ class Evidence:
             text = f"{self.file}:{self.line}"
         else:
             text = f"{self.file} (cell {self.cell}, line {self.line})"
-        if self.defined and self.defined != f"{self.file}:{self.line}":
-            text += f"  [name set at {self.defined}]" if self.cell is None else ""
+        # for a notebook cell the line numbers of two cells are not comparable, so the origin is not shown
+        if self.cell is None and self.defined and self.defined != text:
+            text += f"  [name set at {self.defined}]"
         return text
 
 
@@ -25,6 +26,8 @@ class Component:
     id: str
     provider: str
     evidence: list[Evidence] = field(default_factory=list)
+    info: dict | None = None   # details from an online lookup
+    listed: str | None = None  # "official" or "community" when the name is on the known-model list
 
 
 @dataclass
@@ -34,9 +37,23 @@ class WeightFile:
 
 
 @dataclass
+class Finding:
+    rule: str                  # a key of checks.rules.RULES
+    severity: str              # "high" or "medium"
+    evidence: Evidence
+    model: str | None = None   # when the code shows which model is affected
+    runtime: bool = False      # a model is loaded here, but its name is only known at run time
+    note: str | None = None    # detail for this model, e.g. a retirement date
+
+
+@dataclass
 class ScanResult:
     components: list[Component]
     weight_files: list[WeightFile]
     unresolved: list[Evidence]     # model loads whose name is only known at runtime
     skipped: list[str]             # files that could not be read
     files_scanned: int
+    findings: list[Finding] = field(default_factory=list)
+    list_note: str | None = None   # how current the retirement list is
+    online_note: str | None = None # what the online lookup found; None when it was not run
+    ignored_folders: list[str] = field(default_factory=list)  # skipped by name, e.g. node_modules

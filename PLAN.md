@@ -1,7 +1,7 @@
 # AI Manifest: build and release plan
 
 **Tagline:** Know what AI is inside your code.
-**Status:** M2 done (hosted models, shell scripts, weight files, providers, imported constants). Benchmark targets met, but the detector was built against those keys: an unseen-repository test and human review of the keys are still open. Next: M3.
+**Status:** M2 done. Offline risk checks, hosted-model retirement checks and license lookup (opt-in with `--online`, standard library only) are built. Before the 0.1 preview: validate the CycloneDX output, test on an unseen repository, publish to PyPI. Mapping hosted open models to their originals comes after 0.1. Human review of the answer keys is still open.
 
 ## 1. Goal
 

@@ -15,10 +15,14 @@ BARE_ID = re.compile(r"[A-Za-z][\w.-]{2,95}")
 # variable, keyword, parameter, option or key names that hold a model
 MODEL_KEY = re.compile(
     r"(?:^|_)(?:(?:model|models|llm|vision_tower|tokenizer)(?:_(?:id|ids|name|names|path|name_or_path|checkpoint))?"
-    r"|repo_id)$", re.IGNORECASE)
+    r"|repo_id|(?:default|pretrained)_checkpoint)$", re.IGNORECASE)
 # settings so clearly about one model that an unfamiliar name is still reported
 CLEAR_KEY = re.compile(r"(?:^|_)(?:model|model_id)$|^model_name$", re.IGNORECASE)
-UNFAMILIAR = re.compile(r"(?=.*[0-9])[a-z][a-z0-9]*(?:-[a-z0-9.]+)*-[a-z0-9.]*[a-z0-9]")
+# words joined by - or _, with a digit somewhere: all-MiniLM-L6-v2, eleven_multilingual_v2
+UNFAMILIAR = re.compile(r"(?=.*[0-9])[a-z][a-z0-9]*(?:[-_][a-z0-9.]+)*[-_][a-z0-9.]*[a-z0-9]", re.IGNORECASE)
+GGUF_PATH = re.compile(r"[\w.-]+/[\w.-]+/[\w.-]+\.gguf", re.IGNORECASE)
+# no real model name is this long; longer strings are not tried, which also keeps the patterns fast
+MAX_NAME = 200
 PLACEHOLDERS = ("my-", "your-", "test-", "fake-", "mock-", "dummy-", "example-", "custom-")
 # model names inside REST URLs
 API_URL = re.compile(r"generativelanguage[.]googleapis[.]com/v[0-9a-z]+/models/([a-z][a-z0-9.-]*[a-z0-9])")
@@ -53,10 +57,13 @@ _HOSTED = [(provider, re.compile(pattern)) for provider, pattern in (
 # "provider/model" routing prefixes used by libraries such as LiteLLM
 _ROUTES = {"anthropic": "anthropic", "gemini": "google", "vertex_ai": "google", "xai": "xai",
            "ollama": "ollama", "ollama_chat": "ollama", "groq": "groq", "azure": "azure",
-           "bedrock": "aws-bedrock", "apigee": "apigee"}
+           "bedrock": "aws-bedrock", "apigee": "apigee", "mistral": "mistral",
+           "openrouter": "openrouter", "together_ai": "together"}
 
 
 def hosted_provider(value: str) -> str | None:
+    if len(value) > MAX_NAME or value.lower().endswith(FILE_SUFFIXES):  # "gpt-4-prompt.txt" is a file
+        return None
     return next((provider for provider, pattern in _HOSTED if pattern.fullmatch(value)), None)
 
 
@@ -64,9 +71,19 @@ def is_repo_id(value: str) -> bool:
     if not REPO_ID.fullmatch(value):
         return False
     org, name = value.split("/")
-    return (org.lower() not in NOT_ORGS
+    # a folder such as "gpt-5/results" is an output path: the first part is a model, not an organisation,
+    # and the second is a folder name
+    return (org.lower() not in NOT_ORGS and name.lower() not in NOT_ORGS and hosted_provider(org) is None
             and not name.lower().endswith(FILE_SUFFIXES)
             and "path/to" not in value.lower())
+
+
+TOKENIZER_KEY = re.compile(r"(?:^|_)tokenizer(?:_|$)", re.IGNORECASE)
+
+
+def is_tokenizer_key(name: str) -> bool:
+    """A setting that names a tokenizer. A hosted model there is a name for counting tokens, not a request."""
+    return bool(TOKENIZER_KEY.search(name.lstrip("-").replace("-", "_")))
 
 
 def is_model_key(name: str) -> bool:
@@ -76,13 +93,17 @@ def is_model_key(name: str) -> bool:
 def unfamiliar(value: str) -> tuple[str, str] | None:
     """A name no pattern knows, used where the code clearly means a model."""
     value = value.strip()
+    if len(value) > MAX_NAME:
+        return None
     if value.startswith("models/"):  # the form Google's API uses
         rest = value.removeprefix("models/")
         if re.fullmatch(r"[a-z][a-z0-9.-]*-[a-z0-9.-]*[a-z0-9]", rest):
             return "google", rest
         return None
-    if (UNFAMILIAR.fullmatch(value) and not value.startswith(PLACEHOLDERS)
-            and not value.endswith(FILE_SUFFIXES)):
+    if GGUF_PATH.fullmatch(value):  # LM Studio names a model by org/repo/file.gguf
+        return "unknown", value
+    if (UNFAMILIAR.fullmatch(value) and not value.lower().startswith(PLACEHOLDERS)
+            and not value.lower().endswith(FILE_SUFFIXES)):
         return "unknown", value
     return None
 
@@ -93,6 +114,8 @@ def classify(value: str, loader: bool = False) -> tuple[str, str] | None:
     `loader` means the string is the argument of a model loader, so a bare name is accepted.
     """
     value = value.strip()
+    if len(value) > MAX_NAME:
+        return None
     plain = value.removeprefix("models/") if value.startswith("models/gemini") else value
     provider = hosted_provider(plain)
     if provider:
@@ -104,6 +127,9 @@ def classify(value: str, loader: bool = False) -> tuple[str, str] | None:
         # openai/gpt-oss-* and openai/whisper-large-* are open weights, not the hosted API
         if prefix == "openai" and hosted_provider(rest) == "openai" and not rest.startswith("gpt-oss"):
             return "openai", rest
+    # a route in front of an organisation/name, e.g. groq/openai/gpt-oss-120b
+    if prefix in _ROUTES and is_repo_id(rest):
+        return _ROUTES[prefix], rest
     if is_repo_id(value):
         return ("api-catalog" if prefix == "meta" else "hf-style"), value
     if (loader and BARE_ID.fullmatch(value) and "." not in value[-6:]

@@ -9,7 +9,10 @@ venv/
 .ruff_cache/
 .coverage
 .env
+# personal Claude Code settings
+.claude/settings.local.json
 # local scan results and cloned test repositories
 Test/
 results/
 *.log
+aibom.json

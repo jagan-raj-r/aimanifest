@@ -8,13 +8,23 @@ import re
 import warnings
 from dataclasses import dataclass
 
-from .names import API_URL, CLEAR_KEY, HOSTED_ONLY_KEYS, classify, hosted_provider, is_model_key, unfamiliar
-from .text import scan_shell
+from ..core import known
+from .names import (API_URL, CLEAR_KEY, HOSTED_ONLY_KEYS, classify, hosted_provider, is_model_key, is_tokenizer_key,
+                    unfamiliar)
+from .text import remote_code_lines, scan_shell
 
 # calls whose first argument names a model
 LOADERS = {"from_pretrained", "SentenceTransformer", "CrossEncoder"}
 DOWNLOADERS = {"snapshot_download", "hf_hub_download"}
 NOT_MODEL_REPOS = {"dataset", "space"}
+# libraries whose loaders take no revision=, so asking for one would be wrong advice
+NO_REVISION_LIBRARIES = {"nemo"}
+COMMIT_SHA = re.compile(r"[0-9a-f]{40}")
+ENV_NAME = re.compile(r"[A-Z][A-Z0-9_]*")
+REFERENCE = ".reference"  # ends the rule of a mention that is not a call, e.g. in a sample API response
+EXAMPLE_KEYS = {"example", "examples"}
+# a name that says it holds several models: MODELS, _MODELS, models_by_size, get_available_embedding_models
+MODELS_NAME = re.compile(r"(?:^|_)models(?:_|$)", re.IGNORECASE)
 # notebook cells whose body is a shell script
 SHELL_CELL_MAGICS = {"%%bash", "%%sh", "%%shell", "%%script"}
 # notebook cell magics whose body is still Python
@@ -38,6 +48,13 @@ def _name_of(node) -> str:
     if isinstance(node, ast.Subscript):
         return _text(node.slice) or ""
     return ""
+
+
+def _root_name(node) -> str:
+    """`a` in a.b.c"""
+    while isinstance(node, ast.Attribute):
+        node = node.value
+    return node.id if isinstance(node, ast.Name) else ""
 
 
 def _text(node) -> str | None:
@@ -69,6 +86,11 @@ def _literals(node):
                 yield from _literals(node.args[0])
         elif func in {"getenv", "get"} and len(node.args) == 2:
             yield from _literals(node.args[1])
+        elif func in {"getenv", "get", "ask", "prompt", "Option"}:
+            # e.g. Prompt.ask("Model ID", default="org/name")
+            for kw in node.keywords:
+                if kw.arg == "default":
+                    yield from _literals(kw.value)
 
 
 def _is_fixed(node) -> bool:
@@ -80,6 +102,17 @@ def _is_fixed(node) -> bool:
     if isinstance(node, ast.BoolOp):
         return all(_is_fixed(v) for v in node.values)
     return False
+
+
+def _membership_names(body) -> set:
+    """Names tested with `x in name` or `x not in name` somewhere in a scope."""
+    found = set()
+    for node in _walk_scope(body):
+        if isinstance(node, ast.Compare):
+            for op, right in zip(node.ops, node.comparators):
+                if isinstance(op, (ast.In, ast.NotIn)) and isinstance(right, ast.Name):
+                    found.add(right.id)
+    return found
 
 
 class _Binding:
@@ -166,6 +199,7 @@ class Modules:
 
     def __init__(self):
         self.constants = {}  # module parts -> (file, {name: _Binding})
+        self.aliases = set()  # names the project gives to groups of models in a LiteLLM router
 
     def add(self, relative: str, tree: ast.Module):
         parts = tuple(relative.removesuffix(".py").split("/"))
@@ -192,18 +226,24 @@ class Modules:
 
 
 class _Visitor(ast.NodeVisitor):
-    def __init__(self, modules, relative):
+    def __init__(self, modules, relative, no_revision=None, carry=None):
         self.modules = modules
+        self.carry = carry or {}  # variables set in earlier notebook cells
+        self.no_revision = set() if no_revision is None else no_revision  # names imported from such libraries
         self.relative = relative
         self.found = {}          # (line, provider, id) -> Hit
         self.unresolved = set()  # lines
+        self.issues = set()      # (line, rule, severity, model or None)
         self.functions = []
+        self.tokenizers = []     # per function: does it use tiktoken?
+        self.membership = []     # per scope: names used on the right of `in`
+        self.example = 0         # depth inside an "example" entry of a dictionary
         self.scopes = []         # variable bindings, outermost first
         self.attributes = []     # self.x bindings of the enclosing classes
         self.imported = {}       # local module alias -> (file, constants)
 
     def accept(self, value, line, rule, loader=False, defined=None, hosted_only=False, clear=False):
-        result = classify(value, loader) or (unfamiliar(value) if clear else None)
+        result = classify(value, loader) or known.match(value) or (unfamiliar(value) if clear else None)
         if result is None or (hosted_only and hosted_provider(result[1]) is None):
             return False
         key = (line, *result)
@@ -214,6 +254,25 @@ class _Visitor(ast.NodeVisitor):
     def take(self, node, rule, loader=False, hosted_only=False, clear=False):
         for literal in _literals(node):
             self.accept(literal.value, literal.lineno, rule, loader, hosted_only=hosted_only, clear=clear)
+
+    def mention(self) -> str:
+        """REFERENCE when the code only mentions a name: a sample response, or a list for a tokenizer."""
+        return REFERENCE if self.example or (self.tokenizers and self.tokenizers[-1]) else ""
+
+    def listed_collection(self, node, suffix=None):
+        """Items of a collection of models, e.g. the keys of {"voyage-3-large": {...}}. Listed names only."""
+        # a table of names says what exists, not that a request is made, so it raises no retirement warning
+        suffix = REFERENCE if suffix is None else suffix
+        if isinstance(node, ast.Dict):
+            items = node.keys
+        elif isinstance(node, (ast.List, ast.Tuple, ast.Set)):
+            items = node.elts
+        else:
+            return
+        for item in items:
+            value = None if item is None else _text(item)
+            if value is not None and known.match(value):
+                self.accept(value, item.lineno, "python.listed-collection" + suffix)
 
     def lookup(self, node):
         if isinstance(node, ast.Name):
@@ -243,6 +302,51 @@ class _Visitor(ast.NodeVisitor):
         if not _is_fixed(node):
             self.unresolved.add(node.lineno)
 
+    def loaded_models(self, node):
+        """Hugging Face style names a loader argument can hold, as written in the code."""
+        if node is None:
+            return []
+        binding = self.lookup(node)
+        values = [v for v, _, _ in binding.values] if binding else [x.value for x in _literals(node)]
+        found = (classify(value, loader=True) for value in values)
+        return sorted({result[1] for result in found if result and result[0] == "hf-style"})
+
+    def pin_state(self, call) -> str:
+        """'pinned' to a commit, 'unpinned', or 'unknown' when only run time can tell."""
+        if any(kw.arg is None for kw in call.keywords):
+            return "unknown"  # **kwargs may carry a revision
+        value = next((kw.value for kw in call.keywords if kw.arg == "revision"), None)
+        if value is None or (isinstance(value, ast.Constant) and value.value is None):
+            return "unpinned"
+        if _text(value) is not None:
+            values = [_text(value)]
+        else:
+            binding = self.lookup(value)
+            if binding is None or binding.runtime or not binding.values:
+                return "unknown"
+            values = [v for v, _, _ in binding.values]
+        # branches and tags can be moved, so only a full commit SHA counts
+        return "pinned" if all(COMMIT_SHA.fullmatch(v) for v in values) else "unpinned"
+
+    def remote_code(self, name, value, line, models=(), pinned=False, runtime=False):
+        if name == "trust_remote_code" and isinstance(value, ast.Constant) and value.value is True:
+            for model in models or [None]:
+                self.issues.add((line, "remote-code", "medium" if pinned else "high", model, runtime))
+
+    def check_call(self, node, target):
+        """Risks visible in one call. `target` is the argument naming the model, for loader calls."""
+        models = self.loaded_models(target)
+        state = self.pin_state(node)
+        if state == "unpinned" and _root_name(node.func) not in self.no_revision:
+            for model in models:
+                self.issues.add((target.lineno, "unpinned-model", "medium", model, False))
+        runtime = False
+        if target is not None and not models:
+            binding = self.lookup(target)
+            runtime = binding.runtime if binding else not _is_fixed(target)
+        for kw in node.keywords:
+            self.remote_code(kw.arg, kw.value, kw.value.lineno, models, state == "pinned", runtime)
+
     def visit_Expr(self, node):
         if _text(node.value) is None:  # a bare string is a docstring or a comment
             self.generic_visit(node)
@@ -253,11 +357,15 @@ class _Visitor(ast.NodeVisitor):
                 self.found.setdefault((node.lineno, "google", name), Hit(node.lineno, "google", name, "python.api-url"))
 
     def visit_Module(self, node):
-        self.scopes.append(_bindings(node.body))
+        self.scopes.append({**self.carry, **_bindings(node.body)})
+        self.membership.append(_membership_names(node.body))
         self.generic_visit(node)
+        self.membership.pop()
         self.scopes.pop()
 
     def visit_ImportFrom(self, node):
+        if not node.level and (node.module or "").split(".")[0] in NO_REVISION_LIBRARIES:
+            self.no_revision.update(a.asname or a.name for a in node.names)
         if self.modules is None or not self.scopes:
             return
         source = self.modules.find(self.relative, node.module or "", node.level)
@@ -272,6 +380,9 @@ class _Visitor(ast.NodeVisitor):
                     self.imported[local] = module
 
     def visit_Import(self, node):
+        for alias in node.names:
+            if alias.name.split(".")[0] in NO_REVISION_LIBRARIES:
+                self.no_revision.add(alias.asname or alias.name.split(".")[0])
         if self.modules is None:
             return
         for alias in node.names:
@@ -290,6 +401,7 @@ class _Visitor(ast.NodeVisitor):
             return
         func = _name_of(node.func)
         followed = set()
+        target = None
         if func in LOADERS or func in DOWNLOADERS:
             keys = {"pretrained_model_name_or_path", "repo_id", "model_name_or_path"}
             target = node.args[0] if node.args else next(
@@ -303,8 +415,19 @@ class _Visitor(ast.NodeVisitor):
                 if kw.arg == "model":
                     self.load(kw.value, "hf.pipeline")
                     followed.add(id(kw.value))
+                    target = kw.value
                 elif kw.arg == "tokenizer":
                     self.take(kw.value, "hf.pipeline", loader=True)
+        # os.getenv("LLM_MODEL", "x"), or a project's own helper such as get_env_value(...)
+        if (len(node.args) >= 2 and (func in {"get", "getenv"} or "env" in func.lower())
+                and ENV_NAME.fullmatch(_text(node.args[0]) or "") and is_model_key(_text(node.args[0]))):
+            self.take(node.args[1], "python.env-default", clear=True)
+        self.check_call(node, target)
+        if func == "add_argument" and node.args:
+            option = (_text(node.args[0]) or "").lstrip("-").replace("-", "_")
+            for kw in node.keywords:
+                if kw.arg == "default":
+                    self.remote_code(option, kw.value, kw.value.lineno)
         if func == "add_argument" and node.args and is_model_key(_text(node.args[0]) or ""):
             for kw in node.keywords:
                 if kw.arg in {"default", "choices"}:
@@ -313,7 +436,8 @@ class _Visitor(ast.NodeVisitor):
             if not kw.arg or id(kw.value) in followed:
                 continue
             if is_model_key(kw.arg):
-                self.take(kw.value, "python.keyword", clear=bool(CLEAR_KEY.search(kw.arg)))
+                self.take(kw.value, "python.keyword" + (REFERENCE if is_tokenizer_key(kw.arg) else ""),
+                          clear=bool(CLEAR_KEY.search(kw.arg)))
                 binding = self.lookup(kw.value)
                 if binding is not None:
                     self.follow(binding, kw.value.lineno, "python.keyword.variable", False)
@@ -322,10 +446,17 @@ class _Visitor(ast.NodeVisitor):
         self.generic_visit(node)
 
     def assigned(self, name, value, direct=False):
+        self.remote_code(name, value, getattr(value, "lineno", 0))
+        # names in sample API responses, and lists of names for a tokenizer, are mentioned rather than called;
+        # so is a collection used for `x in names`, which classifies models without calling them
+        sorting = bool(self.membership) and name in self.membership[-1]
+        rule = "python.assignment" + (REFERENCE if sorting or is_tokenizer_key(name) else self.mention())
         if is_model_key(name):
-            self.take(value, "python.assignment", clear=direct and bool(CLEAR_KEY.search(name)))
+            self.take(value, rule, clear=direct and bool(CLEAR_KEY.search(name)))
         elif name.lower() in HOSTED_ONLY_KEYS or name.lower().startswith("models_to_"):
-            self.take(value, "python.assignment", hosted_only=True)
+            self.take(value, rule, hosted_only=True)
+        if MODELS_NAME.search(name):  # after the above, so a name that is also a plain setting keeps its rule
+            self.listed_collection(value)
 
     def visit_Assign(self, node):
         for target in node.targets:
@@ -342,10 +473,27 @@ class _Visitor(ast.NodeVisitor):
                for k, v in zip(node.keys, node.values) if k is not None):
             self.generic_visit(node)
             return
+        entries = {_text(k): v for k, v in zip(node.keys, node.values) if k is not None}
+        if self.modules is not None and "litellm_params" in entries:
+            # a router entry: `model_name` is the project's own label, the real model is inside
+            alias = _text(entries.get("model_name"))
+            if alias:
+                self.modules.aliases.add(alias.lower())
         for key, value in zip(node.keys, node.values):
             if key is not None:
-                self.assigned(_text(key) or "", value)
-        self.generic_visit(node)
+                # {"model": "all-MiniLM-L6-v2"} is a model setting, so an unfamiliar name counts
+                self.assigned(_text(key) or "", value, direct=True)
+        # a table with several listed names as keys is a table of models, e.g. {"text-embedding-3-small": 1536, ...}
+        keys = [_text(k) for k in node.keys if k is not None]
+        if sum(1 for k in keys if k and known.match(k)) >= 2:
+            self.listed_collection(node)
+        for key, value in zip(node.keys, node.values):
+            if key is not None:
+                self.visit(key)
+            sample = key is not None and (_text(key) or "").lower() in EXAMPLE_KEYS
+            self.example += sample
+            self.visit(value)
+            self.example -= sample
 
     def visit_FunctionDef(self, node):
         args = node.args.posonlyargs + node.args.args
@@ -354,9 +502,16 @@ class _Visitor(ast.NodeVisitor):
         for arg, default in pairs:
             self.assigned(arg.arg, default)
         self.functions.append(node.name)
+        self.tokenizers.append(any(
+            isinstance(n, (ast.Import, ast.ImportFrom))
+            and "tiktoken" in [(getattr(n, "module", None) or "").split(".")[0]] + [a.name.split(".")[0] for a in n.names]
+            for n in _walk_scope(node.body)))
         self.scopes.append(_bindings(node.body, node.args))
+        self.membership.append(_membership_names(node.body))
         self.generic_visit(node)
+        self.membership.pop()
         self.scopes.pop()
+        self.tokenizers.pop()
         self.functions.pop()
 
     visit_AsyncFunctionDef = visit_FunctionDef
@@ -365,6 +520,7 @@ class _Visitor(ast.NodeVisitor):
         # e.g. def valid_models(): return ["org/a", "org/b"]
         if self.functions and self.functions[-1].lower().endswith("models") and node.value:
             self.take(node.value, "python.model-list")
+            self.listed_collection(node.value)
         self.generic_visit(node)
 
 
@@ -377,15 +533,40 @@ def _from_file(binding, file):
     return copy
 
 
+# lines a notebook accepts but Python does not
+NOTEBOOK_ONLY = re.compile(
+    r"%{1,2}[A-Za-z]"                       # %magic (a line starting "% (" is ordinary Python)
+    r"|!(?!=)"                              # !shell command
+    r"|[\w, ]+=\s*[!%]\w"                   # x = !command
+    r"|pip3?\s+(?:install|uninstall)\s"     # pip without "%"
+    r"|(?:ls|cd|cat|mkdir)\s+(?:-\w+\s+)?(?:\.{0,2}/|~/)"  # shell-like command on a path, without "%"
+    r"|\?{0,2}[A-Za-z_][\w.]*\?{1,2}\s*$"   # help: name? or name??
+    r"|\?{1,2}[A-Za-z_][\w.]*\s*$"          # help: ?name
+)
+
+
+STRING_OR_COMMENT = re.compile(r"""'[^']*'|"[^"]*"|#.*""")
+
+
+def _bracket_change(line: str) -> int:
+    """How much a line opens more brackets than it closes, ignoring one-line strings and comments."""
+    code = STRING_OR_COMMENT.sub("", line)
+    return sum(code.count(c) for c in "([{") - sum(code.count(c) for c in ")]}")
+
+
 def strip_magics(source: str) -> str:
     """Replace notebook magics and shell escapes with `pass`, keeping line numbers and indentation."""
-    lines, continued = source.split("\n"), False
+    lines, continued, depth = source.split("\n"), False, 0
     for index, line in enumerate(lines):
         text = line.lstrip()
+        inside = depth > 0  # a line inside brackets is a continuation: `% b)` is a remainder, not a magic
+        depth = max(0, depth + _bracket_change(line))
+        if inside:
+            continue
         if continued:
             continued = line.rstrip().endswith("\\")
             lines[index] = ""
-        elif text.startswith(("%", "!")) or re.match(r"[\w, ]+=\s*[!%]\w", text):
+        elif NOTEBOOK_ONLY.match(text):
             continued = line.rstrip().endswith("\\")
             lines[index] = line[:len(line) - len(text)] + "pass"
     return "\n".join(lines)
@@ -397,34 +578,64 @@ def parse(source: str) -> ast.Module:
         return ast.parse(source)
 
 
-def scan_tree(tree, modules=None, relative=""):
-    """Return ([Hit], [unresolved lines])."""
-    visitor = _Visitor(modules, relative)
+def scan_tree(tree, modules=None, relative="", no_revision=None, carry=None):
+    """Return ([Hit], [unresolved lines], [(line, rule, severity, model, runtime)])."""
+    visitor = _Visitor(modules, relative, no_revision, carry)
     visitor.visit(tree)
     hits = sorted(visitor.found.values(), key=lambda h: (h.line, h.id))
-    return hits, sorted(visitor.unresolved)
+    issues = sorted(visitor.issues, key=lambda i: (i[0], i[1], i[3] or ""))
+    return hits, sorted(visitor.unresolved), issues
 
 
 def scan_notebook(source: str, modules=None, relative=""):
-    """Return ([(cell, Hit)], [(cell, line)], failed cell count)."""
-    found, unresolved, failed = [], [], 0
-    for number, cell in enumerate(json.loads(source).get("cells", [])):
+    """Return ([(cell, Hit)], [(cell, line)], failed cell count, [(cell, issue)])."""
+    found, unresolved, failed, issues = [], [], 0, []
+    no_revision = set()  # imports carry over from one cell to the next
+    carry = {}           # and so do variables
+
+    def shell_flags(cell, lines):
+        issues.extend((cell, (line, "remote-code", "high", None, False))
+                      for line in remote_code_lines("\n".join(lines), "shell"))
+
+    document = json.loads(source)
+    cells = document.get("cells", []) if isinstance(document, dict) else None
+    if not isinstance(cells, list):
+        raise ValueError("not a notebook: it has no list of cells")
+    for number, cell in enumerate(cells):
+        if not isinstance(cell, dict):
+            failed += 1  # a cell of the wrong shape cannot be read
+            continue
         if cell.get("cell_type") != "code":
             continue
         code = cell.get("source", "")
-        code = code if isinstance(code, str) else "".join(code)
+        if isinstance(code, list) and all(isinstance(line, str) for line in code):
+            code = "".join(code)
+        elif not isinstance(code, str):
+            failed += 1
+            continue
         first = code.lstrip().split(maxsplit=1)
         if first and first[0] in SHELL_CELL_MAGICS:
             found += [(number, Hit(line, provider, model_id, rule))
                       for line, provider, model_id, rule in scan_shell(code, relative)]
+            shell_flags(number, code.split("\n"))
             continue
         if first and first[0].startswith("%%") and first[0] not in PYTHON_CELL_MAGICS:
             continue  # an HTML or file-writing cell
+        # `!command` lines are shell; blank the others so that line numbers stay the same
+        shell = [x.lstrip()[1:] if x.lstrip().startswith("!") else "" for x in code.split("\n")]
+        shell_flags(number, shell)
+        if any(shell):  # `!huggingface-cli download org/x` and the like
+            found += [(number, Hit(line, provider, model_id, rule))
+                      for line, provider, model_id, rule in scan_shell("\n".join(shell), relative)]
         try:
-            hits, runtime = scan_tree(parse(strip_magics(code)), modules, relative)
-        except (SyntaxError, ValueError, RecursionError):
+            tree = parse(strip_magics(code))
+            hits, runtime, risks = scan_tree(tree, modules, relative, no_revision, carry)
+        except (SyntaxError, ValueError, RecursionError, MemoryError):
             failed += 1
             continue
+        for name, binding in _bindings(tree.body).items():
+            carry[name] = _from_file(binding, f"{relative} cell {number}")
         found += [(number, hit) for hit in hits]
         unresolved += [(number, line) for line in runtime]
-    return found, unresolved, failed
+        issues += [(number, issue) for issue in risks]
+    return found, unresolved, failed, issues

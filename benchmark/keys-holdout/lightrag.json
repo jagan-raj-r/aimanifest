@@ -1,0 +1,623 @@
+{
+ "repo": "HKUDS__LightRAG",
+ "url": "https://github.com/HKUDS/LightRAG",
+ "scope": [
+  "."
+ ],
+ "required": [
+  {
+   "id": "gpt-4o-mini",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/lightrag_ag2_multiagent_demo.py:115",
+    "examples/lightrag_ag2_multiagent_demo.py:231",
+    "k8s-deploy/install_lightrag.sh:74",
+    "k8s-deploy/install_lightrag_dev.sh:61",
+    "k8s-deploy/lightrag/values.yaml:101",
+    "lightrag/evaluation/eval_rag_quality.py:201",
+    "lightrag/lightrag.py:1000",
+    "lightrag/lightrag.py:1182",
+    "lightrag/llm/openai.py:1216",
+    "lightrag/llm/openai.py:1565",
+    "lightrag/rerank.py:50",
+    "lightrag/rerank.py:153",
+    "lightrag/tools/download_cache.py:304",
+    "lightrag/tools/rebuild_vdb.py:1079",
+    "lightrag/utils.py:4595",
+    "reproduce/batch_eval.py:129"
+   ]
+  },
+  {
+   "id": "gpt-4o",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "lightrag/llm/openai.py:1191",
+    "lightrag/tools/download_cache.py:305",
+    "reproduce/Step_2.py:7",
+    "reproduce/Step_2.py:77"
+   ]
+  },
+  {
+   "id": "gpt-4",
+   "aliases": [],
+   "v01": true,
+   "note": "also appears in an OpenAPI example response at lightrag/api/lightrag_server.py:3040 (not listed as a location)",
+   "locations": [
+    "examples/unofficial-sample/lightrag_llamaindex_direct_demo.py:21",
+    "examples/unofficial-sample/lightrag_llamaindex_litellm_demo.py:21",
+    "lightrag/tools/download_cache.py:306"
+   ]
+  },
+  {
+   "id": "gpt-6-luna",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/generate_query.py:5",
+    "scripts/setup/setup.sh:2395",
+    "scripts/setup/setup.sh:2407"
+   ]
+  },
+  {
+   "id": "text-embedding-3-large",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/lightrag_openai_mongodb_graph_demo.py:24",
+    "examples/lightrag_openai_opensearch_graph_demo.py:59",
+    "examples/unofficial-sample/lightrag_llamaindex_direct_demo.py:23",
+    "examples/unofficial-sample/lightrag_llamaindex_litellm_demo.py:23",
+    "lightrag/evaluation/eval_rag_quality.py:212",
+    "lightrag/tools/download_cache.py:310",
+    "scripts/setup/setup.sh:2417",
+    "scripts/setup/setup.sh:2438"
+   ]
+  },
+  {
+   "id": "text-embedding-3-small",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "lightrag/llm/openai.py:1262",
+    "lightrag/llm/openai.py:1285",
+    "lightrag/llm/openai.py:1644",
+    "lightrag/tools/download_cache.py:309"
+   ]
+  },
+  {
+   "id": "text-embedding-ada-002",
+   "aliases": [],
+   "v01": true,
+   "note": "also appears in an OpenAPI example response at lightrag/api/lightrag_server.py:3042 (not listed)",
+   "locations": [
+    "k8s-deploy/install_lightrag.sh:78",
+    "k8s-deploy/install_lightrag_dev.sh:65",
+    "k8s-deploy/lightrag/values.yaml:105",
+    "lightrag/tools/download_cache.py:308"
+   ]
+  },
+  {
+   "id": "gpt2",
+   "aliases": [],
+   "v01": true,
+   "note": "Hugging Face tokenizer downloaded with GPT2Tokenizer.from_pretrained",
+   "locations": [
+    "reproduce/Step_2.py:23"
+   ]
+  },
+  {
+   "id": "gemini-flash-latest",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/lightrag_gemini_demo.py:54",
+    "examples/lightrag_gemini_demo.py:87",
+    "examples/lightrag_gemini_postgres_demo.py:80",
+    "examples/lightrag_gemini_postgres_demo.py:111",
+    "examples/lightrag_gemini_workspace_demo.py:42",
+    "examples/lightrag_gemini_workspace_demo.py:77",
+    "scripts/setup/setup.sh:2401"
+   ]
+  },
+  {
+   "id": "gemini-embedding-001",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/lightrag_gemini_demo.py:66",
+    "examples/lightrag_gemini_demo.py:74",
+    "examples/lightrag_gemini_postgres_demo.py:92",
+    "examples/lightrag_gemini_postgres_demo.py:100",
+    "examples/lightrag_gemini_workspace_demo.py:51",
+    "examples/lightrag_gemini_workspace_demo.py:60",
+    "lightrag/llm/gemini.py:902",
+    "lightrag/llm/gemini.py:928",
+    "scripts/setup/setup.sh:2426"
+   ]
+  },
+  {
+   "id": "BAAI/bge-m3",
+   "aliases": [
+    "bge-m3",
+    "bge-m3:latest",
+    "@cf/baai/bge-m3",
+    "hf:BAAI/bge-m3"
+   ],
+   "v01": true,
+   "note": "Hugging Face, Ollama and Cloudflare spellings of the same model merged",
+   "locations": [
+    "docker-compose-full.yml:77",
+    "scripts/setup/templates/vllm-embed.yml:4",
+    "scripts/setup/templates/vllm-embed-gpu.yml:5",
+    "scripts/setup/setup.sh:39",
+    "scripts/setup/setup.sh:41",
+    "scripts/setup/setup.sh:2420",
+    "scripts/setup/setup.sh:3039",
+    "lightrag/tools/download_cache.py:43",
+    "examples/lightrag_ollama_demo.py:105",
+    "examples/lightrag_openai_compatible_demo.py:121",
+    "lightrag/llm/ollama.py:533",
+    "lightrag/llm/ollama.py:556",
+    "examples/unofficial-sample/lightrag_cloudflare_demo.py:28"
+   ]
+  },
+  {
+   "id": "BAAI/bge-reranker-v2-m3",
+   "aliases": [
+    "bge-reranker-v2-m3"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "docker-compose-full.yml:111",
+    "scripts/setup/templates/vllm-rerank.yml:4",
+    "scripts/setup/templates/vllm-rerank-gpu.yml:5",
+    "scripts/setup/setup.sh:49",
+    "scripts/setup/setup.sh:51",
+    "scripts/setup/setup.sh:3125"
+   ]
+  },
+  {
+   "id": "mistral-nemo:latest",
+   "aliases": [
+    "mistral-nemo"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "lightrag/api/config.py:752",
+    "scripts/setup/setup.sh:2398"
+   ]
+  },
+  {
+   "id": "anthropic.claude-3-5-sonnet-20241022-v2:0",
+   "aliases": [
+    "claude-3-5-sonnet-20241022-v2:0",
+    "claude-3-5-sonnet-20241022"
+   ],
+   "v01": false,
+   "note": "",
+   "locations": [
+    "scripts/setup/setup.sh:2404"
+   ]
+  },
+  {
+   "id": "amazon.titan-embed-text-v2:0",
+   "aliases": [
+    "titan-embed-text-v2:0",
+    "titan-embed-text-v2"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "lightrag/llm/bedrock.py:869",
+    "lightrag/llm/bedrock.py:880",
+    "scripts/setup/setup.sh:2432"
+   ]
+  },
+  {
+   "id": "jina-embeddings-v4",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "lightrag/llm/jina.py:97",
+    "lightrag/llm/jina.py:111",
+    "scripts/setup/setup.sh:2423"
+   ]
+  },
+  {
+   "id": "rerank-v3.5",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/rerank_example.py:72",
+    "lightrag/rerank.py:532",
+    "scripts/setup/setup.sh:2654"
+   ]
+  },
+  {
+   "id": "jina-reranker-v2-base-multilingual",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "lightrag/rerank.py:602",
+    "scripts/setup/setup.sh:2658"
+   ]
+  },
+  {
+   "id": "gte-rerank-v2",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "lightrag/rerank.py:645",
+    "scripts/setup/setup.sh:2662"
+   ]
+  },
+  {
+   "id": "voyage-3",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "lightrag/llm/voyageai.py:50",
+    "lightrag/llm/voyageai.py:72",
+    "lightrag/llm/voyageai.py:205",
+    "scripts/setup/setup.sh:2429"
+   ]
+  },
+  {
+   "id": "voyage-3-large",
+   "aliases": [],
+   "v01": true,
+   "note": "listed in get_available_embedding_models",
+   "locations": [
+    "lightrag/llm/voyageai.py:200"
+   ]
+  },
+  {
+   "id": "voyage-3-lite",
+   "aliases": [],
+   "v01": true,
+   "note": "listed in get_available_embedding_models",
+   "locations": [
+    "lightrag/llm/voyageai.py:210"
+   ]
+  },
+  {
+   "id": "voyage-code-3",
+   "aliases": [],
+   "v01": true,
+   "note": "listed in get_available_embedding_models",
+   "locations": [
+    "lightrag/llm/voyageai.py:215"
+   ]
+  },
+  {
+   "id": "voyage-finance-2",
+   "aliases": [],
+   "v01": true,
+   "note": "listed in get_available_embedding_models",
+   "locations": [
+    "lightrag/llm/voyageai.py:220"
+   ]
+  },
+  {
+   "id": "voyage-law-2",
+   "aliases": [],
+   "v01": true,
+   "note": "listed in get_available_embedding_models",
+   "locations": [
+    "lightrag/llm/voyageai.py:225"
+   ]
+  },
+  {
+   "id": "voyage-multimodal-3",
+   "aliases": [],
+   "v01": true,
+   "note": "listed in get_available_embedding_models",
+   "locations": [
+    "lightrag/llm/voyageai.py:230"
+   ]
+  },
+  {
+   "id": "glm-4-flashx",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "lightrag/llm/zhipu.py:165"
+   ]
+  },
+  {
+   "id": "embedding-3",
+   "aliases": [],
+   "v01": true,
+   "note": "Zhipu embedding model",
+   "locations": [
+    "lightrag/llm/zhipu.py:459",
+    "lightrag/llm/zhipu.py:469"
+   ]
+  },
+  {
+   "id": "nvidia/llama-3.1-nemotron-70b-instruct",
+   "aliases": [
+    "llama-3.1-nemotron-70b-instruct"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "lightrag/llm/openai.py:1241",
+    "examples/unofficial-sample/lightrag_nvidia_demo.py:36"
+   ]
+  },
+  {
+   "id": "nvidia/llama-3.2-nv-embedqa-1b-v1",
+   "aliases": [
+    "llama-3.2-nv-embedqa-1b-v1"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "lightrag/llm/nvidia_openai.py:67"
+   ]
+  },
+  {
+   "id": "nvidia/nv-embedqa-e5-v5",
+   "aliases": [
+    "nv-embedqa-e5-v5"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/unofficial-sample/lightrag_nvidia_demo.py:50"
+   ]
+  },
+  {
+   "id": "netease-youdao/bce-embedding-base_v1",
+   "aliases": [
+    "bce-embedding-base_v1"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "lightrag/llm/deprecated/siliconcloud.py:41"
+   ]
+  },
+  {
+   "id": "zh_core_web_sm",
+   "aliases": [
+    "zh_core_web_sm-3.8.0"
+   ],
+   "v01": true,
+   "note": "spaCy pipeline model",
+   "locations": [
+    "lightrag/parser/docx/smart_heading/nlp.py:23",
+    "lightrag/tools/download_cache.py:28"
+   ]
+  },
+  {
+   "id": "en_core_web_sm",
+   "aliases": [
+    "en_core_web_sm-3.8.0"
+   ],
+   "v01": true,
+   "note": "spaCy pipeline model",
+   "locations": [
+    "lightrag/parser/docx/smart_heading/nlp.py:23",
+    "lightrag/tools/download_cache.py:29"
+   ]
+  },
+  {
+   "id": "qwen2.5-coder:7b",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/lightrag_ollama_demo.py:89"
+   ]
+  },
+  {
+   "id": "Qwen/Qwen3-14B-AWQ",
+   "aliases": [
+    "Qwen3-14B-AWQ"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/lightrag_vllm_demo.py:60"
+   ]
+  },
+  {
+   "id": "Qwen/Qwen3-Embedding-0.6B",
+   "aliases": [
+    "Qwen3-Embedding-0.6B"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/lightrag_vllm_demo.py:76",
+    "examples/lightrag_vllm_demo.py:82"
+   ]
+  },
+  {
+   "id": "Qwen/Qwen3-Reranker-0.6B",
+   "aliases": [
+    "Qwen3-Reranker-0.6B"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/lightrag_vllm_demo.py:97"
+   ]
+  },
+  {
+   "id": "deepseek-chat",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/lightrag_openai_compatible_demo.py:92",
+    "examples/unofficial-sample/lightrag_embedding_prefixes.py:92",
+    "examples/unofficial-sample/lightrag_openai_neo4j_milvus_redis_demo.py:35"
+   ]
+  },
+  {
+   "id": "FRIDA:latest",
+   "aliases": [
+    "FRIDA"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/unofficial-sample/lightrag_embedding_prefixes.py:122"
+   ]
+  },
+  {
+   "id": "@cf/meta/llama-3.2-3b-instruct",
+   "aliases": [
+    "llama-3.2-3b-instruct",
+    "meta/llama-3.2-3b-instruct"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/unofficial-sample/lightrag_cloudflare_demo.py:30"
+   ]
+  },
+  {
+   "id": "meta-llama/Llama-3.1-8B-Instruct",
+   "aliases": [
+    "Llama-3.1-8B-Instruct"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/unofficial-sample/lightrag_hf_demo.py:23",
+    "examples/unofficial-sample/lightrag_lmdeploy_demo.py:48"
+   ]
+  },
+  {
+   "id": "sentence-transformers/all-MiniLM-L6-v2",
+   "aliases": [
+    "all-MiniLM-L6-v2"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/unofficial-sample/lightrag_hf_demo.py:30",
+    "examples/unofficial-sample/lightrag_hf_demo.py:33",
+    "examples/unofficial-sample/lightrag_lmdeploy_demo.py:55",
+    "examples/unofficial-sample/lightrag_lmdeploy_demo.py:58"
+   ]
+  },
+  {
+   "id": "gemma-3-4b",
+   "aliases": [
+    "openai/gemma-3-4b"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/unofficial-sample/lightrag_llamaindex_litellm_opik_demo.py:21"
+   ]
+  },
+  {
+   "id": "arctic-embed",
+   "aliases": [
+    "openai/arctic-embed"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/unofficial-sample/lightrag_llamaindex_litellm_opik_demo.py:23"
+   ]
+  },
+  {
+   "id": "shaw/dmeta-embedding-zh",
+   "aliases": [
+    "dmeta-embedding-zh"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "examples/unofficial-sample/lightrag_openai_neo4j_milvus_redis_demo.py:49"
+   ]
+  },
+  {
+   "id": "solar-mini",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "reproduce/Step_1_openai_compatible.py:18",
+    "reproduce/Step_3_openai_compatible.py:16"
+   ]
+  },
+  {
+   "id": "solar-embedding-1-large-query",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "reproduce/Step_1_openai_compatible.py:31",
+    "reproduce/Step_3_openai_compatible.py:29"
+   ]
+  }
+ ],
+ "optional": [
+  "gpt-3.5-turbo",
+  "cl100k_base",
+  "Anthropic Claude 3 Haiku // Amazon Bedrock",
+  "Claude 3 Haiku",
+  "us.cohere.embed-v4:0",
+  "global.cohere.embed-v4:0",
+  "cohere.embed-v4:0",
+  "embed-v4",
+  "Cohere Embed v4",
+  "cohere.embed-english-v3",
+  "cohere.embed-multilingual-v3",
+  "jina-embeddings-v3",
+  "multilingual-e5",
+  "answerai-colbert-small-v1",
+  "ColBERT",
+  "gpt-5.6",
+  "gemini-embedding-2",
+  "glm-4",
+  "meta/llama3-70b-instruct",
+  "InternLM/internlm-chat-20b-4bit",
+  "lmdeploy/llama2-chat-70b-4bit",
+  "internlm/internlm-chat-7b",
+  "Qwen/Qwen-7B-Chat",
+  "baichuan-inc/Baichuan2-7B-Chat",
+  "internlm-chat-7b",
+  "Qwen-7B-Chat",
+  "Baichuan2-7B-Chat",
+  "llama3",
+  "minicpm_ocr",
+  "vlm",
+  "spacy-pkuseg",
+  "lightrag",
+  "lightrag:latest",
+  "my-text-embedding-3-large-deployment",
+  "text-embedding-3-large-deployment",
+  "my_embedding_model",
+  "another_embedding_model",
+  "hf_embedding_model",
+  "lollms_embedding_model",
+  "nvidia_embedding_model",
+  "mock-embedding"
+ ]
+}

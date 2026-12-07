@@ -5,7 +5,6 @@ in pieces and the value of every "outputs" and "attachments" key is dropped as i
 the size limit applies to what remains: the code and text.
 """
 import io
-import json
 import re
 from pathlib import Path
 
@@ -101,11 +100,13 @@ def strip_outputs(handle) -> str:
         if found != '"':
             keep(found)
             continue
-        parts = ['"']
+        parts, length = ['"'], 1
 
         def part(text):
+            nonlocal length
             parts.append(text)
-            if sum(map(len, parts[-1:])) > MAX_KEPT:
+            length += len(text)
+            if length > MAX_KEPT:  # stop while reading, not after the whole string is in memory
                 raise ValueError("code and text larger than 5 MB")
 
         stream.string(part)
@@ -124,6 +125,4 @@ def read_notebook(path: Path) -> str:
     if path.stat().st_size > MAX_FILE:
         raise ValueError("file larger than 500 MB")
     with path.open(encoding="utf-8-sig", errors="replace") as handle:
-        text = strip_outputs(handle)
-    json.loads(text)  # fail here, with a clear error, if the file is not valid
-    return text
+        return strip_outputs(handle)  # the caller parses it, and reports a file that is not valid JSON
