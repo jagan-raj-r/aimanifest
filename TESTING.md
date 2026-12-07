@@ -218,6 +218,9 @@ Each is the first and only run on a repository the tool had not been tuned on. K
 | `huggingface/smolagents` | 2026-12 | 82% (14/17) | 100% | 18% / 11% | 29% |
 | `HKUDS/LightRAG` | 2026-12 | 58% (28/48) | 100% | 21% / 12% | 2% |
 | `mem0ai/mem0` | 2026-12 | 83% (35/42) | 100% | 12% / 9% | 2% |
+| `stanfordnlp/dspy` (commit a2adec5, tool 67ce1e8) | 2026-12 | 31% (8/26) | 100% | not run | not run |
+
+On `dspy` the 18 misses came from where names appear (calls such as `dspy.LM("openai/gpt-4o")`, a table of name and limit pairs, `lm_name` settings), not from name shapes. After fixing them the same key scores 92% (24/26) with 80% precision: the two misses are a bare `bert-base-uncased` default and a name the key found only in a markdown cell, and the six "wrong" entries are real members of a table the key listed only half of.
 
 Risk warnings on `mem0`: 18 of 23 checked were right and 5 wrong (a classification set); fixed afterwards.
 

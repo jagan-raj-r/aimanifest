@@ -122,12 +122,13 @@ Measured on public repositories the tool had not seen, labelled by a separate AI
 | `huggingface/smolagents` | 17 | 82% | 100% |
 | `HKUDS/LightRAG` | 48 | 58% | 100% |
 | `mem0ai/mem0` | 42 | 83% | 100% |
+| `stanfordnlp/dspy` | 26 | 31% | 100% |
 
 On the same repositories, cdxgen found 12–21% with 9–12% of its entries correct, and ai-bom found 2–29%.
 
 Read these figures with care:
 
-- **Recall varies a lot between repositories** (52% to 83% across the tests, including an earlier one). Expect to miss some models, most often unusual names and names chosen at run time.
+- **Recall varies a lot between repositories** (31% to 83% across the tests, including an earlier one). The latest, `dspy`, is full of notebooks and a vendored library, and it is the lowest. After fixing what it showed, the tool scores 92% on `dspy`, but that repository is no longer unseen. Expect to miss some models, most often unusual names and names chosen at run time.
 - The answer keys were made by an AI agent and **have not been checked by a person**.
 - The tool was improved after each test, so these are not figures for the current version; later repositories are the better guide.
 - In a check of 23 risk warnings on `mem0`, 18 were correct and 5 were wrong. The cause (names in a classification set) was fixed afterwards, and the fix has not been tested on a new repository.

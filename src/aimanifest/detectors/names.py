@@ -14,7 +14,7 @@ REPO_ID = re.compile(r"[A-Za-z0-9][\w.-]{0,95}/[A-Za-z0-9][\w.:-]{0,95}")
 BARE_ID = re.compile(r"[A-Za-z][\w.-]{2,95}")
 # variable, keyword, parameter, option or key names that hold a model
 MODEL_KEY = re.compile(
-    r"(?:^|_)(?:(?:model|models|llm|vision_tower|tokenizer)(?:_(?:id|ids|name|names|path|name_or_path|checkpoint))?"
+    r"(?:^|_)(?:(?:model|models|llm|lm|vision_tower|tokenizer)(?:_(?:id|ids|name|names|path|name_or_path|checkpoint))?"
     r"|repo_id|(?:default|pretrained)_checkpoint)$", re.IGNORECASE)
 # settings so clearly about one model that an unfamiliar name is still reported
 CLEAR_KEY = re.compile(r"(?:^|_)(?:model|model_id)$|^model_name$", re.IGNORECASE)

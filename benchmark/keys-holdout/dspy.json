@@ -1,0 +1,320 @@
+{
+ "repo": "stanfordnlp__dspy",
+ "url": "https://github.com/stanfordnlp/dspy",
+ "scope": [
+  "."
+ ],
+ "required": [
+  {
+   "id": "gpt-4o",
+   "aliases": [
+    "openai/gpt-4o"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "docs/docs/tutorials/agents/index.ipynb:cell2",
+    "docs/docs/tutorials/games/index.ipynb:cell3",
+    "docs/docs/tutorials/math/index.ipynb:cell2",
+    "docs/docs/tutorials/multihop_search/index.ipynb:cell3",
+    "docs/docs/tutorials/tool_use/index.ipynb:cell3"
+   ]
+  },
+  {
+   "id": "gpt-4o-mini",
+   "aliases": [
+    "openai/gpt-4o-mini"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "docs/docs/tutorials/audio/index.ipynb:cell13",
+    "docs/docs/tutorials/audio/index.ipynb:cell22",
+    "docs/docs/tutorials/audio/index.ipynb:cell31",
+    "docs/docs/tutorials/classification_finetuning/index.ipynb:cell11",
+    "docs/docs/tutorials/custom_module/index.ipynb:cell8",
+    "docs/docs/tutorials/customer_service_agent/index.ipynb:cell15",
+    "docs/docs/tutorials/entity_extraction/index.ipynb:cell8",
+    "docs/docs/tutorials/image_generation_prompting/index.ipynb:cell3",
+    "docs/docs/tutorials/math/index.ipynb:cell2",
+    "docs/docs/tutorials/rag/index.ipynb:cell3"
+   ]
+  },
+  {
+   "id": "gpt-4o-mini-2024-07-18",
+   "aliases": [
+    "openai/gpt-4o-mini-2024-07-18"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "docs/docs/tutorials/games/index.ipynb:cell3"
+   ]
+  },
+  {
+   "id": "gpt-4o-mini-audio-preview-2024-12-17",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "docs/docs/tutorials/audio/index.ipynb:cell13"
+   ]
+  },
+  {
+   "id": "gpt-4o-mini-tts",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "docs/docs/tutorials/audio/index.ipynb:cell20"
+   ]
+  },
+  {
+   "id": "gpt-4.1",
+   "aliases": [
+    "openai/gpt-4.1"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "docs/docs/tutorials/gepa_papillon/index.ipynb:cell16"
+   ]
+  },
+  {
+   "id": "gpt-4.1-mini",
+   "aliases": [
+    "openai/gpt-4.1-mini"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "docs/docs/tutorials/gepa_aime/index.ipynb:cell2",
+    "docs/docs/tutorials/gepa_papillon/index.ipynb:cell2",
+    "docs/docs/tutorials/rl_papillon/index.ipynb:cell1"
+   ]
+  },
+  {
+   "id": "gpt-4.1-nano",
+   "aliases": [
+    "openai/gpt-4.1-nano"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "docs/docs/tutorials/gepa_facilitysupportanalyzer/index.ipynb:cell3",
+    "docs/docs/tutorials/gepa_papillon/index.ipynb:cell2"
+   ]
+  },
+  {
+   "id": "gpt-4.1-nano-2025-04-14",
+   "aliases": [
+    "openai/gpt-4.1-nano-2025-04-14"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "docs/docs/tutorials/gepa_trusted_monitor/index.ipynb:cell3"
+   ]
+  },
+  {
+   "id": "gpt-5",
+   "aliases": [
+    "openai/gpt-5"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "docs/docs/tutorials/gepa_aime/index.ipynb:cell16",
+    "docs/docs/tutorials/gepa_facilitysupportanalyzer/index.ipynb:cell20",
+    "docs/docs/tutorials/gepa_trusted_monitor/index.ipynb:cell23"
+   ]
+  },
+  {
+   "id": "gpt-5-2025-08-07",
+   "aliases": [
+    "openai/gpt-5-2025-08-07"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "docs/docs/tutorials/gepa_trusted_monitor/index.ipynb:cell3"
+   ]
+  },
+  {
+   "id": "gpt-5.4",
+   "aliases": [
+    "openai/gpt-5.4"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "docs/docs/tutorials/dataframe_rlm/cohort_analysis/cohort_analysis_demo.ipynb:cell14"
+   ]
+  },
+  {
+   "id": "text-embedding-3-small",
+   "aliases": [
+    "openai/text-embedding-3-small"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "docs/docs/tutorials/rag/index.ipynb:cell30"
+   ]
+  },
+  {
+   "id": "claude-sonnet-4-5",
+   "aliases": [
+    "anthropic/claude-sonnet-4-5"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "docs/docs/tutorials/dataframe_rlm/cohort_analysis/cohort_analysis_demo.ipynb:cell14",
+    "dspy/_vendor/lm15/providers/anthropic.py:210"
+   ]
+  },
+  {
+   "id": "claude-haiku-4-5",
+   "aliases": [
+    "anthropic/claude-haiku-4-5"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "dspy/_vendor/lm15/compat.py:960",
+    "dspy/_vendor/lm15/providers/anthropic.py:210"
+   ]
+  },
+  {
+   "id": "claude-opus-4-5",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "dspy/_vendor/lm15/providers/anthropic.py:210"
+   ]
+  },
+  {
+   "id": "meta-llama/Llama-3.2-1B-Instruct",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "docs/docs/tutorials/classification_finetuning/index.ipynb:cell11"
+   ]
+  },
+  {
+   "id": "Qwen/Qwen2.5-1.5B-Instruct",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "docs/docs/tutorials/rl_multihop/index.ipynb:cell1",
+    "docs/docs/tutorials/rl_papillon/index.ipynb:cell1"
+   ]
+  },
+  {
+   "id": "bert-base-uncased",
+   "aliases": [],
+   "v01": true,
+   "note": "default checkpoint argument",
+   "locations": [
+    "dspy/dsp/colbertv2.py:190"
+   ]
+  },
+  {
+   "id": "deepseek-ai/DeepSeek-V3.2",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "dspy/_vendor/lm15/compat.py:947"
+   ]
+  },
+  {
+   "id": "deepseek-ai/DeepSeek-V4-Flash",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "dspy/_vendor/lm15/compat.py:948"
+   ]
+  },
+  {
+   "id": "deepseek-ai/DeepSeek-V4.1-Flash",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "dspy/_vendor/lm15/compat.py:949"
+   ]
+  },
+  {
+   "id": "meta-llama/Llama-4-Scout-17B-16E-Instruct",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "dspy/_vendor/lm15/compat.py:952"
+   ]
+  },
+  {
+   "id": "Qwen/Qwen3.6-27B",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "dspy/_vendor/lm15/compat.py:953"
+   ]
+  },
+  {
+   "id": "Qwen/Qwen3-Next-80B-A3B-Instruct",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "dspy/_vendor/lm15/compat.py:954"
+   ]
+  },
+  {
+   "id": "google/gemini-3.1-flash-lite",
+   "aliases": [
+    "gemini-3.1-flash-lite"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "dspy/_vendor/lm15/compat.py:959"
+   ]
+  }
+ ],
+ "optional": [
+  "gpt-oss (prefix, lm15/compat.py)",
+  "claude-3-haiku",
+  "claude-3-opus",
+  "claude-3-sonnet",
+  "claude-3-5-*",
+  "gemini-3 (prefix)",
+  "o1 / o3 / o4 route prefixes",
+  "gpt- / claude- / gemini- / gemma- route prefixes (router.py)",
+  "<provider>/Llama-3.2-3B-Instruct (placeholder)",
+  "<your_provider>/Llama-3.1-8B-Instruct (placeholder)",
+  "openai/local",
+  "openai/arbor",
+  "openai/o3-mini (docstring + raw notebook cell)",
+  "claude-opus-4-1-20250805 (docstring)",
+  "claude-sonnet-4-6 (docstring)",
+  "gpt-5-mini (docstring)",
+  "gpt-3.5-turbo (docstring)",
+  "gpt-4 (docstring)",
+  "cohere/command-r-plus (docstring)",
+  "sentence-transformers/static-retrieval-mrl-en-v1 (docstring)",
+  "all-MiniLM-L6-v2 (docstring)",
+  "claude-code (provider name)",
+  "fable/mythos/sonnet-5/opus-5 adaptive markers",
+  "grok-",
+  "sora-",
+  "nano-banana"
+ ]
+}

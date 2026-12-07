@@ -21,7 +21,11 @@ NOT_MODEL_REPOS = {"dataset", "space"}
 NO_REVISION_LIBRARIES = {"nemo"}
 COMMIT_SHA = re.compile(r"[0-9a-f]{40}")
 ENV_NAME = re.compile(r"[A-Z][A-Z0-9_]*")
-REFERENCE = ".reference"  # ends the rule of a mention that is not a call, e.g. in a sample API response
+REFERENCE = ".reference"
+# calls whose string arguments are text or patterns, not a request to a model
+NOT_MODEL_CALLS = {"print", "startswith", "endswith", "format", "join", "replace", "split", "strip", "match",
+                   "search", "fullmatch", "sub", "compile", "warn", "warning", "debug", "info", "error",
+                   "exception", "critical", "echo", "write"}  # ends the rule of a mention that is not a call, e.g. in a sample API response
 EXAMPLE_KEYS = {"example", "examples"}
 # a name that says it holds several models: MODELS, _MODELS, models_by_size, get_available_embedding_models
 MODELS_NAME = re.compile(r"(?:^|_)models(?:_|$)", re.IGNORECASE)
@@ -423,6 +427,7 @@ class _Visitor(ast.NodeVisitor):
                 and ENV_NAME.fullmatch(_text(node.args[0]) or "") and is_model_key(_text(node.args[0]))):
             self.take(node.args[1], "python.env-default", clear=True)
         self.check_call(node, target)
+        self.call_arguments(node, func)
         if func == "add_argument" and node.args:
             option = (_text(node.args[0]) or "").lstrip("-").replace("-", "_")
             for kw in node.keywords:
@@ -467,6 +472,44 @@ class _Visitor(ast.NodeVisitor):
         if node.value is not None:
             self.assigned(_name_of(node.target), node.value, direct=True)
         self.generic_visit(node)
+
+    def call_arguments(self, node, func):
+        """A hosted model name given straight to a call, e.g. dspy.LM("openai/gpt-4o").
+
+        Only a name that is clearly a hosted model counts (a provider's own pattern, or provider/model),
+        never an organisation/name, because the call itself says nothing about what it takes.
+        """
+        last = (func or "").rsplit(".", 1)[-1].lower()
+        if last in NOT_MODEL_CALLS or last.startswith(("assert", "log")):
+            return
+        rule = "python.call-argument" + (REFERENCE if "token" in last or "encoding" in last else self.mention())
+        for arg in node.args:
+            value = _text(arg)
+            result = classify(value) if value else None
+            # a bare "o1" is a route prefix, and a name with "_" is a run or file name, not a hosted model
+            if (result and result[0] not in ("hf-style", "api-catalog", "unknown")
+                    and "-" in result[1] and "_" not in result[1]):
+                self.accept(value, arg.lineno, rule)
+
+    def visit_List(self, node):
+        self.table(node)
+        self.generic_visit(node)
+
+    visit_Tuple = visit_Set = visit_List
+
+    def table(self, node):
+        """A list of at least two listed model names, or of (name, value) pairs, is a table of models:
+        what the code supports or limits, not a request to any of them."""
+        items = []
+        for item in node.elts:
+            if isinstance(item, (ast.Tuple, ast.List)) and item.elts:
+                item = item.elts[0]  # (name, limit) pairs
+            value = _text(item)
+            if value and known.match(value):
+                items.append((value, item.lineno))
+        if len(items) >= 2:
+            for value, line in items:
+                self.accept(value, line, "python.listed-collection" + REFERENCE)
 
     def visit_Dict(self, node):
         if any(_text(k) == "repo_type" and _text(v) in NOT_MODEL_REPOS
