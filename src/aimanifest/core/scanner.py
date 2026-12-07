@@ -6,12 +6,18 @@ from ..checks import hosted
 from ..checks.rules import PICKLE_SUFFIXES, order
 from ..detectors import python, text
 from . import known
-from .files import find_files, is_weight_file, read_text
+from .files import SOURCE_SUFFIXES, find_files, is_weight_file, read_text
 from .model import Component, Evidence, Finding, ScanResult, WeightFile
 from .notebook import read_notebook
 
 # the sentence-transformers library accepts its own models without the organisation
 SHORT_NAME_ORG = "sentence-transformers/"
+# problems a file can cause that are expected; anything else is recorded as an internal error
+EXPECTED_ERRORS = (OSError, SyntaxError, ValueError, RecursionError, MemoryError)
+
+
+class ScanError(Exception):
+    """A problem with what the user asked for, to be shown without a traceback."""
 
 
 def _merge_unknown(components: dict):
@@ -45,20 +51,36 @@ def scan(root: Path, include_tests: bool = False, today: datetime.date | None = 
         components.setdefault(key, Component(model_id, provider)).evidence.append(evidence)
 
     def failed(name, error):
-        reason = str(error) if type(error) is ValueError else type(error).__name__
+        """Record that a file could not be read. One bad file must never stop the scan."""
+        if type(error) is ValueError:
+            reason = str(error)  # our own message, e.g. "file larger than 5 MB"
+        elif isinstance(error, MemoryError):
+            reason = "too complex to parse"
+        elif isinstance(error, RecursionError):
+            reason = "nested too deeply"
+        elif isinstance(error, EXPECTED_ERRORS):
+            reason = type(error).__name__
+        else:
+            reason = f"internal error ({type(error).__name__}); please report this"
         skipped.append(f"{name}: {reason}")
 
     def risk(name, issue, cell=None):
         line, rule, severity, model, runtime = issue
         findings.append(Finding(rule, severity, Evidence(name, line, rule, cell), model, runtime))
 
-    errors = (OSError, SyntaxError, ValueError, RecursionError, AttributeError)
+    if root.is_file() and root.suffix.lower() not in SOURCE_SUFFIXES and not is_weight_file(root):
+        raise ScanError(f"unsupported file type {root.suffix or root.name!r}; "
+                        f"it reads {', '.join(sorted(SOURCE_SUFFIXES))} files and folders")
 
     # first pass: parse Python so that constants can be followed across files
     for path, relative in find_files(root, include_tests):
         name = relative.as_posix()
         if is_weight_file(path):
-            weights.append(WeightFile(name, path.stat().st_size))
+            try:
+                weights.append(WeightFile(name, path.stat().st_size))
+            except OSError as error:
+                failed(name, error)
+                continue
             if path.suffix.lower() in PICKLE_SUFFIXES:
                 findings.append(Finding("pickle-weights", "medium", Evidence(name, 0, "pickle-weights")))
             continue
@@ -68,7 +90,7 @@ def scan(root: Path, include_tests: bool = False, today: datetime.date | None = 
             try:
                 trees[name] = python.parse(read_text(path))
                 modules.add(name, trees[name])
-            except errors as error:
+            except Exception as error:  # hostile input can raise anything
                 failed(name, error)
 
     # second pass: find models
@@ -93,14 +115,14 @@ def scan(root: Path, include_tests: bool = False, today: datetime.date | None = 
                 unresolved += [Evidence(name, line, "python.runtime-name", cell) for cell, line in runtime]
                 if broken:
                     skipped.append(f"{name}: {broken} cell(s) could not be parsed")
-            else:
+            elif suffix in (".yaml", ".yml", ".sh"):
                 source = read_text(path)
                 found = text.scan_shell(source, path.name) if suffix == ".sh" else text.scan_yaml(source)
                 for line, provider, model_id, rule in found:
                     add(provider, model_id, Evidence(name, line, rule))
                 for line in text.remote_code_lines(source, "shell" if suffix == ".sh" else "yaml"):
                     risk(name, (line, "remote-code", "high", None, False))
-        except errors as error:
+        except Exception as error:  # hostile input can raise anything
             failed(name, error)
 
     # a router label that looks like a real model name (e.g. gpt-4o) is still reported

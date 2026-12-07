@@ -34,8 +34,11 @@ def find_files(root: Path, include_tests: bool = False):
         for name in sorted(files):
             path = Path(folder) / name
             relative = path.relative_to(root)
-            if path.is_symlink() or not (path.suffix.lower() in SOURCE_SUFFIXES or is_weight_file(path)):
-                continue
+            try:
+                if path.is_symlink() or not (path.suffix.lower() in SOURCE_SUFFIXES or is_weight_file(path)):
+                    continue
+            except OSError:
+                continue  # an entry that cannot be inspected is left out rather than stopping the scan
             if not include_tests and is_test_file(relative):
                 continue
             yield path, relative

@@ -580,11 +580,22 @@ def scan_notebook(source: str, modules=None, relative=""):
         issues.extend((cell, (line, "remote-code", "high", None, False))
                       for line in remote_code_lines("\n".join(lines), "shell"))
 
-    for number, cell in enumerate(json.loads(source).get("cells", [])):
+    document = json.loads(source)
+    cells = document.get("cells", []) if isinstance(document, dict) else None
+    if not isinstance(cells, list):
+        raise ValueError("not a notebook: it has no list of cells")
+    for number, cell in enumerate(cells):
+        if not isinstance(cell, dict):
+            failed += 1  # a cell of the wrong shape cannot be read
+            continue
         if cell.get("cell_type") != "code":
             continue
         code = cell.get("source", "")
-        code = code if isinstance(code, str) else "".join(code)
+        if isinstance(code, list) and all(isinstance(line, str) for line in code):
+            code = "".join(code)
+        elif not isinstance(code, str):
+            failed += 1
+            continue
         first = code.lstrip().split(maxsplit=1)
         if first and first[0] in SHELL_CELL_MAGICS:
             found += [(number, Hit(line, provider, model_id, rule))
@@ -597,7 +608,7 @@ def scan_notebook(source: str, modules=None, relative=""):
         shell_flags(number, [x.lstrip()[1:] if x.lstrip().startswith("!") else "" for x in code.split("\n")])
         try:
             hits, runtime, risks = scan_tree(parse(strip_magics(code)), modules, relative, no_revision)
-        except (SyntaxError, ValueError, RecursionError):
+        except (SyntaxError, ValueError, RecursionError, MemoryError):
             failed += 1
             continue
         found += [(number, hit) for hit in hits]

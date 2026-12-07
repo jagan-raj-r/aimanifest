@@ -48,7 +48,7 @@ RISKS
       app/chat.py:9  someorg/custom-model
 ```
 
-Exit codes: 0 success, 1 a risk at or above `--fail-on` was found, 2 error.
+Exit codes: 0 success, 1 a risk at or above `--fail-on` was found, 2 the tool could not do what was asked (bad path or file type, unwritable output, or an internal error), 130 interrupted. A crash never uses exit code 1, so a CI job can tell it from a finding. A file that cannot be read is skipped and listed in the report; one bad file never stops the scan.
 
 ## What it reads
 
