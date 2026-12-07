@@ -1,4 +1,5 @@
 """Plain text report."""
+from pathlib import PurePosixPath
 from ..checks.rules import RULES
 from ..core import known
 from ..core.model import Component, Finding, ScanResult
@@ -108,11 +109,15 @@ def render(result: ScanResult, verbose: bool = False) -> str:
         if verbose:
             notes += [f"  {clean(e.where())}" for e in result.unresolved]
     if result.skipped:
-        notes.append(f"WARNING: {len(result.skipped)} file(s) could not be fully read; models in them may be missing.")
+        notes.append(f"WARNING: {len(result.skipped)} file(s) or folder(s) were not fully read; "
+                     "models and risks in them may be missing (use --strict to fail on this).")
         shown = result.skipped if verbose else result.skipped[:10]
         notes += [f"  {clean(s)}" for s in shown]
         if len(result.skipped) > len(shown):
             notes.append(f"  ... and {len(result.skipped) - len(shown)} more (use -v)")
+    if result.ignored_folders:
+        names = sorted({PurePosixPath(f).name for f in result.ignored_folders})
+        notes.append(f"Folders skipped by name ({len(result.ignored_folders)}): {clean(', '.join(names))}.")
     if notes:
         out += [""] + notes
     if result.list_note:

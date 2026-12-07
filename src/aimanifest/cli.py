@@ -1,6 +1,6 @@
 """Command line entry point.
 
-Exit codes: 0 success, 1 a risk at or above --fail-on was found, 2 the tool could not do what was asked
+Exit codes: 0 success, 1 a risk at or above --fail-on was found (or, with --strict, something was not read), 2 the tool could not do what was asked
 (a bad path or file type, an unwritable output file, or an internal error), 130 interrupted.
 A crash never uses exit code 1, so a CI job can tell it from a finding.
 """
@@ -42,6 +42,8 @@ def _run(argv) -> int:
     command.add_argument("-v", "--verbose", action="store_true", help="show every location")
     command.add_argument("--fail-on", choices=SEVERITIES,
                          help="exit with code 1 if a risk of this severity or higher is found")
+    command.add_argument("--strict", action="store_true",
+                         help="exit with code 1 if any file or folder could not be read")
     command.add_argument("--online", action="store_true",
                          help="ask huggingface.co for licenses and versions (sends it the model names)")
     args = parser.parse_args(argv)
@@ -64,6 +66,8 @@ def _run(argv) -> int:
     except (OSError, ScanError) as error:
         print(f"aimanifest: {error}", file=sys.stderr)
         return 2
+    if args.strict and result.skipped:
+        return 1
     if args.fail_on:
         threshold = SEVERITIES.index(args.fail_on)
         if any(SEVERITIES.index(f.severity) >= threshold for f in result.findings):

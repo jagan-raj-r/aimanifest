@@ -55,3 +55,4 @@ class ScanResult:
     findings: list[Finding] = field(default_factory=list)
     list_note: str | None = None   # how current the retirement list is
     online_note: str | None = None # what the online lookup found; None when it was not run
+    ignored_folders: list[str] = field(default_factory=list)  # skipped by name, e.g. node_modules

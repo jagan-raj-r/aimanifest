@@ -46,7 +46,7 @@ def _merge_short_names(components: dict):
 
 def scan(root: Path, include_tests: bool = False, today: datetime.date | None = None) -> ScanResult:
     components: dict[tuple, Component] = {}
-    weights, unresolved, skipped = [], [], []
+    weights, unresolved, skipped, ignored = [], [], [], []
     sources, parsed, trees, kept = [], set(), {}, 0
     findings = []
     modules = python.Modules()
@@ -79,7 +79,7 @@ def scan(root: Path, include_tests: bool = False, today: datetime.date | None = 
                         f"it reads {', '.join(sorted(SOURCE_SUFFIXES))} files and folders")
 
     # first pass: parse Python so that constants can be followed across files
-    for path, relative in find_files(root, include_tests):
+    for path, relative in find_files(root, include_tests, lambda name, reason: skipped.append(f"{name}: {reason}"), ignored):
         name = relative.as_posix()
         if is_weight_file(path):
             try:
@@ -149,4 +149,4 @@ def scan(root: Path, include_tests: bool = False, today: datetime.date | None = 
     findings += hosted.check(ordered, today)
     findings.sort(key=order)
     return ScanResult(ordered, weights, unresolved, skipped, count, findings,
-                      hosted.list_note(ordered, today))
+                      hosted.list_note(ordered, today), ignored_folders=ignored)

@@ -110,6 +110,9 @@ def render(result: ScanResult) -> str:
                      "tools": {"components": [{"type": "application", "name": "aimanifest", "version": __version__}]}},
         "components": components,
     }
+    # what was not read matters as much as what was found: a missing model may be in a skipped file
+    elsewhere += [{"name": "aimanifest:skipped", "value": reason} for reason in result.skipped]
+    elsewhere += [{"name": "aimanifest:ignored-folder", "value": folder} for folder in result.ignored_folders]
     if elsewhere:
         document["properties"] = elsewhere
     return json.dumps(document, indent=2)

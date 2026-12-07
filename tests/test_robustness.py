@@ -3,6 +3,7 @@ import contextlib
 import io
 import json
 import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -158,6 +159,111 @@ class SizeAndSpeedTest(unittest.TestCase):
         result = scan(self.root)
         self.assertEqual(len(result.components), 20000)
         self.assertLess(time.perf_counter() - start, 20)
+
+
+class WhatIsReadTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.base = Path(folder.name)
+        self.root = self.base / "project"
+        self.outside = self.base / "outside"
+        write(self.root, "a.py", 'model = "gpt-4o-mini"\n')
+        write(self.outside, "secret.py", 'model = "gpt-4o"\n')
+
+    def link_folder(self, link):
+        """A junction on Windows (no privilege needed), a symbolic link elsewhere."""
+        import os
+        import subprocess
+        import sys
+        if sys.platform == "win32":
+            done = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(self.outside)], capture_output=True)
+            if done.returncode:
+                self.skipTest("cannot make a junction here")
+        else:
+            os.symlink(self.outside, link)
+
+    def test_a_linked_folder_is_not_followed_and_is_reported(self):
+        self.link_folder(self.root / "linked")
+        result = scan(self.root)
+        self.assertEqual([c.id for c in result.components], ["gpt-4o-mini"])
+        self.assertEqual(len(result.skipped), 1, result.skipped)
+        self.assertTrue(result.skipped[0].startswith("linked: "), result.skipped)
+        self.assertIn("not followed", result.skipped[0])
+
+    def test_a_link_back_to_the_project_does_not_make_a_loop(self):
+        import subprocess
+        import sys
+        if sys.platform != "win32":
+            self.skipTest("junction test")
+        done = subprocess.run(["cmd", "/c", "mklink", "/J", str(self.root / "loop"), str(self.root)], capture_output=True)
+        if done.returncode:
+            self.skipTest("cannot make a junction here")
+        self.assertEqual(scan(self.root).files_scanned, 1)
+
+    def test_a_linked_file_is_reported(self):
+        import os
+        try:
+            os.symlink(self.outside / "secret.py", self.root / "b.py")
+        except (OSError, NotImplementedError):
+            self.skipTest("cannot make a symbolic link here")
+        result = scan(self.root)
+        self.assertEqual([c.id for c in result.components], ["gpt-4o-mini"])
+        self.assertEqual(result.skipped, ["b.py: symbolic link, not followed"])
+
+    def test_something_that_is_not_a_regular_file_is_never_opened(self):
+        import stat
+        real = Path.lstat
+
+        def lstat(path):
+            if path.name == "a.py":
+                return types.SimpleNamespace(st_mode=stat.S_IFIFO | 0o644, st_file_attributes=0)
+            return real(path)
+
+        with mock.patch.object(Path, "lstat", lstat):
+            result = scan(self.root)
+        self.assertEqual(result.components, [])
+        self.assertEqual(result.skipped, ["a.py: not a regular file"])
+
+    def test_an_unreadable_folder_is_reported(self):
+        import os
+        real = os.scandir
+
+        def scandir(path="."):
+            if str(path).endswith("locked"):
+                raise PermissionError(13, "denied", str(path))
+            return real(path)
+
+        (self.root / "locked").mkdir()
+        with mock.patch.object(os, "scandir", scandir):
+            result = scan(self.root)
+        self.assertEqual([c.id for c in result.components], ["gpt-4o-mini"])
+        self.assertEqual(len(result.skipped), 1, result.skipped)
+        self.assertIn("locked", result.skipped[0])
+
+    def test_folders_skipped_by_name_are_listed_but_git_and_caches_are_not(self):
+        for folder in ("node_modules", ".venv", ".git", "__pycache__", "pkg/build"):
+            write(self.root, f"{folder}/x.py", 'model = "gpt-4o"\n')
+        result = scan(self.root)
+        self.assertEqual(sorted(result.ignored_folders), [".venv", "node_modules", "pkg/build"])
+        self.assertEqual(result.skipped, [])
+
+    def test_strict_turns_a_skipped_file_into_exit_code_1(self):
+        write(self.root, "bad.py", "def (:\n")
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            plain = cli.main(["scan", str(self.root)])
+            strict = cli.main(["scan", str(self.root), "--strict"])
+        self.assertEqual((plain, strict), (0, 1))
+        self.assertIn("were not fully read", out.getvalue())
+
+    def test_cyclonedx_lists_what_was_not_read(self):
+        write(self.root, "bad.py", "def (:\n")
+        write(self.root, "node_modules/x.py", "x = 1\n")
+        from aimanifest.output import cyclonedx
+        properties = {(p["name"], p["value"]) for p in json.loads(cyclonedx.render(scan(self.root)))["properties"]}
+        self.assertIn(("aimanifest:skipped", "bad.py: SyntaxError"), properties)
+        self.assertIn(("aimanifest:ignored-folder", "node_modules"), properties)
 
 
 class FileTypeTest(unittest.TestCase):

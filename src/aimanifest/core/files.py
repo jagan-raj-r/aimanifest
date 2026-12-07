@@ -1,5 +1,6 @@
 """Safe file discovery. Nothing from the scanned project is imported or executed."""
 import os
+import stat
 from pathlib import Path
 
 SOURCE_SUFFIXES = {".py", ".ipynb", ".yaml", ".yml", ".sh"}
@@ -7,6 +8,8 @@ SOURCE_SUFFIXES = {".py", ".ipynb", ".yaml", ".yml", ".sh"}
 WEIGHT_SUFFIXES = {".safetensors", ".gguf", ".onnx", ".pt", ".pth", ".ckpt", ".nemo", ".tflite", ".mlmodel"}
 SKIP_DIRS = {".git", ".hg", ".svn", ".github", "node_modules", "__pycache__", ".venv", "venv",
              "site-packages", "dist", "build", ".tox", ".mypy_cache", ".pytest_cache"}
+# folders that never hold project code are skipped without being listed in the report
+UNLISTED_DIRS = {".git", ".hg", ".svn", "__pycache__"}
 TEST_DIRS = {"test", "tests"}
 MAX_BYTES = 5 * 1024 * 1024
 # a Python file is turned into a tree that takes about 200 times its size, and files this large are
@@ -27,24 +30,71 @@ def is_weight_file(path: Path) -> bool:
             or (name.endswith(".bin") and name.startswith(("pytorch_model", "diffusion_pytorch_model"))))
 
 
-def find_files(root: Path, include_tests: bool = False):
-    """Yield (path, relative path) for files of interest. Symbolic links are not followed."""
+REPARSE_POINT = 0x400  # Windows: a junction or another kind of redirect
+
+
+def _link_kind(info: os.stat_result) -> str | None:
+    """What kind of link an entry is, from lstat. Windows junctions are not symbolic links."""
+    if stat.S_ISLNK(info.st_mode):
+        return "symbolic link"
+    if getattr(info, "st_file_attributes", 0) & REPARSE_POINT:
+        return "junction or reparse point"
+    return None
+
+
+def find_files(root: Path, include_tests: bool = False, note=None, ignored=None):
+    """Yield (path, relative path) for files of interest.
+
+    Nothing is followed through a link. What is left out because it could not be inspected, was a link,
+    or was not a regular file is passed to `note(name, reason)`; folders skipped by name go to `ignored`.
+    """
+    note = note or (lambda name, reason: None)
+    ignored = ignored if ignored is not None else []
     if root.is_file():
         yield root, Path(root.name)
         return
-    for folder, dirs, files in os.walk(root, followlinks=False):
-        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
+
+    def refused(error):  # os.walk could not list a folder
+        note(Path(error.filename or root).relative_to(root).as_posix() if error.filename else ".",
+             f"folder could not be read ({type(error).__name__})")
+
+    for folder, dirs, files in os.walk(root, followlinks=False, onerror=refused):
+        keep = []
+        for d in sorted(dirs):
+            relative = (Path(folder) / d).relative_to(root).as_posix()
+            if d in SKIP_DIRS:
+                if d not in UNLISTED_DIRS:
+                    ignored.append(relative)
+                continue
+            try:
+                kind = _link_kind((Path(folder) / d).lstat())
+            except OSError as error:
+                note(relative, f"folder could not be inspected ({type(error).__name__})")
+                continue
+            if kind:
+                note(relative, f"{kind} to a folder, not followed")
+            else:
+                keep.append(d)
+        dirs[:] = keep
         for name in sorted(files):
             path = Path(folder) / name
             relative = path.relative_to(root)
-            try:
-                if path.is_symlink() or not (path.suffix.lower() in SOURCE_SUFFIXES or is_weight_file(path)):
-                    continue
-            except OSError:
-                continue  # an entry that cannot be inspected is left out rather than stopping the scan
+            if not (path.suffix.lower() in SOURCE_SUFFIXES or is_weight_file(path)):
+                continue
             if not include_tests and is_test_file(relative):
                 continue
-            yield path, relative
+            try:
+                info = path.lstat()
+            except OSError as error:
+                note(relative.as_posix(), f"could not be inspected ({type(error).__name__})")
+                continue
+            kind = _link_kind(info)
+            if kind:
+                note(relative.as_posix(), f"{kind}, not followed")
+            elif not stat.S_ISREG(info.st_mode):
+                note(relative.as_posix(), "not a regular file")
+            else:
+                yield path, relative
 
 
 def read_text(path: Path) -> str:

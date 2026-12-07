@@ -27,6 +27,7 @@ aimanifest scan path/to/project
 aimanifest scan path/to/project --online                    # add Hugging Face licenses and versions
 aimanifest scan path/to/project --format cyclonedx -o aibom.json
 aimanifest scan path/to/project --fail-on high              # exit code 1 in CI
+aimanifest scan path/to/project --strict                    # exit code 1 if a file could not be read
 ```
 
 Example (from a five-line sample project):
@@ -48,7 +49,7 @@ RISKS
       app/chat.py:9  someorg/custom-model
 ```
 
-Exit codes: 0 success, 1 a risk at or above `--fail-on` was found, 2 the tool could not do what was asked (bad path or file type, unwritable output, or an internal error), 130 interrupted. A crash never uses exit code 1, so a CI job can tell it from a finding. A file that cannot be read is skipped and listed in the report; one bad file never stops the scan.
+Exit codes: 0 success, 1 a risk at or above `--fail-on` was found (or, with `--strict`, a file or folder could not be read), 2 the tool could not do what was asked (bad path or file type, unwritable output, or an internal error), 130 interrupted. A crash never uses exit code 1, so a CI job can tell it from a finding. A file that cannot be read is skipped and listed in the report (and in CycloneDX output); one bad file never stops the scan. Because a skipped file can hide models and risks, `--strict` turns it into a failure.
 
 ## What it reads
 
@@ -136,7 +137,7 @@ The benchmark and keys are in [`benchmark/`](https://github.com/jagan-raj-r/aima
 ## Privacy and safety
 
 - A normal scan makes no network calls. Only `--online` does, and it sends model names only.
-- Scanned code is parsed, never imported or executed. Symbolic links are not followed. A Python file over 2 MB, or another file over 5 MB, is skipped and listed in the report (notebook outputs are dropped before the limit is applied).
+- Scanned code is parsed, never imported or executed. Symbolic links and Windows junctions are not followed, and are listed as skipped; devices and pipes are never opened. Folders skipped by name (such as `node_modules`, `.venv`, `build`, `dist`, `.github`) are listed at the end of the report. A Python file over 2 MB, or another file over 5 MB, is skipped and listed in the report (notebook outputs are dropped before the limit is applied).
 - Terminal output strips control characters from scanned text.
 
 ## Limits
