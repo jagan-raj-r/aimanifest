@@ -1,0 +1,17 @@
+{
+  "note": "Names the tool reported that are not in a repository's answer key, after a second review. 'real' means the name is a model the key left out; it is then not counted as a wrong entry. Anything not listed here counts as wrong. Reviewed by an AI assistant, not by a person.",
+  "labels": {
+    "assafelovic__gpt-researcher": {
+      "jev-latest": "real",
+      "minimax-m3.1-flash": "real"
+    },
+    "stanfordnlp__dspy": {
+      "glm-5.3-flash": "real",
+      "granite-4.2-8b": "real",
+      "hy3": "real",
+      "kimi-k2.6": "real",
+      "mimo-v2.6-flash": "real",
+      "nvidia-nemotron-3.5-lightning": "real"
+    }
+  }
+}

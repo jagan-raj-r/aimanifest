@@ -6,6 +6,7 @@ Hand-labelled answer keys for measuring model detection.
 python build_keys.py "../../Test"
 python run.py "../../Test" <output folder>     # scan with aimanifest and score
 python score.py "../../Test/results" -v
+python pooled.py "../../Test" <output folder> --baseline baseline.json   # all keyed repositories together
 python score.py "../../Test/results/trusera" --format ai-bom -v
 ```
 

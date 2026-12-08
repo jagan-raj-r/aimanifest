@@ -1,0 +1,284 @@
+{
+ "rows": [
+  {
+   "name": "meta-llama__llama-cookbook",
+   "role": "dev",
+   "first_run": null,
+   "required": 14,
+   "found": 14,
+   "wrong": 0,
+   "omitted": 0,
+   "missed": [],
+   "wrong_names": [],
+   "categories": {
+    "hosted / python": [
+     4,
+     4
+    ],
+    "open/other / python": [
+     10,
+     10
+    ]
+   }
+  },
+  {
+   "name": "apple__ml-fastvlm",
+   "role": "dev",
+   "first_run": null,
+   "required": 11,
+   "found": 11,
+   "wrong": 0,
+   "omitted": 0,
+   "missed": [],
+   "wrong_names": [],
+   "categories": {
+    "open/other / other": [
+     9,
+     9
+    ],
+    "open/other / python": [
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "name": "microsoft__semantic-kernel",
+   "role": "dev",
+   "first_run": null,
+   "required": 9,
+   "found": 9,
+   "wrong": 0,
+   "omitted": 0,
+   "missed": [],
+   "wrong_names": [],
+   "categories": {
+    "hosted / python": [
+     5,
+     5
+    ],
+    "open/other / python": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "name": "google-gemini__cookbook",
+   "role": "holdout",
+   "first_run": {
+    "recall": 52,
+    "precision": 100,
+    "tool": "early"
+   },
+   "required": 40,
+   "found": 40,
+   "wrong": 0,
+   "omitted": 0,
+   "missed": [],
+   "wrong_names": [],
+   "categories": {
+    "hosted / other": [
+     1,
+     1
+    ],
+    "hosted / python": [
+     32,
+     32
+    ],
+    "open/other / python": [
+     7,
+     7
+    ]
+   }
+  },
+  {
+   "name": "huggingface__smolagents",
+   "role": "holdout",
+   "first_run": {
+    "recall": 82,
+    "precision": 100,
+    "tool": "early"
+   },
+   "required": 17,
+   "found": 17,
+   "wrong": 0,
+   "omitted": 0,
+   "missed": [],
+   "wrong_names": [],
+   "categories": {
+    "hosted / python": [
+     8,
+     8
+    ],
+    "open/other / python": [
+     9,
+     9
+    ]
+   }
+  },
+  {
+   "name": "HKUDS__LightRAG",
+   "role": "holdout",
+   "first_run": {
+    "recall": 58,
+    "precision": 100,
+    "tool": "early"
+   },
+   "required": 48,
+   "found": 38,
+   "wrong": 0,
+   "omitted": 0,
+   "missed": [
+    "FRIDA:latest",
+    "anthropic.claude-3-5-sonnet-20241022-v2:0",
+    "arctic-embed",
+    "en_core_web_sm",
+    "glm-4-flashx",
+    "mistral-nemo:latest",
+    "nvidia/llama-3.1-nemotron-70b-instruct",
+    "qwen2.5-coder:7b",
+    "solar-mini",
+    "zh_core_web_sm"
+   ],
+   "wrong_names": [],
+   "categories": {
+    "hosted / other": [
+     0,
+     1
+    ],
+    "hosted / python": [
+     11,
+     11
+    ],
+    "open/other / other": [
+     1,
+     1
+    ],
+    "open/other / python": [
+     26,
+     35
+    ]
+   }
+  },
+  {
+   "name": "mem0ai__mem0",
+   "role": "holdout",
+   "first_run": {
+    "recall": 83,
+    "precision": 100,
+    "tool": "early"
+   },
+   "required": 42,
+   "found": 41,
+   "wrong": 0,
+   "omitted": 0,
+   "missed": [
+    "models/gemini-embedding-001"
+   ],
+   "wrong_names": [],
+   "categories": {
+    "hosted / python": [
+     24,
+     25
+    ],
+    "open/other / python": [
+     17,
+     17
+    ]
+   }
+  },
+  {
+   "name": "stanfordnlp__dspy",
+   "role": "holdout",
+   "first_run": {
+    "recall": 31,
+    "precision": 100,
+    "tool": "67ce1e8"
+   },
+   "required": 26,
+   "found": 24,
+   "wrong": 0,
+   "omitted": 6,
+   "missed": [
+    "bert-base-uncased",
+    "gpt-4o-mini-audio-preview-2024-12-17"
+   ],
+   "wrong_names": [],
+   "categories": {
+    "hosted / python": [
+     15,
+     16
+    ],
+    "open/other / python": [
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "name": "assafelovic__gpt-researcher",
+   "role": "holdout",
+   "first_run": {
+    "recall": 83,
+    "precision": 94,
+    "tool": "52bd503"
+   },
+   "required": 60,
+   "found": 50,
+   "wrong": 1,
+   "omitted": 2,
+   "missed": [
+    "claude-3-5-haiku",
+    "claude-fable",
+    "claude-haiku-5",
+    "claude-mythos",
+    "claude-opus-4",
+    "claude-opus-4-1",
+    "claude-sonnet-4",
+    "gpt-4.1",
+    "gpt-4.1-mini",
+    "gpt-4.1-nano"
+   ],
+   "wrong_names": [
+    "o200k_base"
+   ],
+   "categories": {
+    "hosted / python": [
+     49,
+     58
+    ],
+    "open/other / python": [
+     1,
+     2
+    ]
+   }
+  }
+ ],
+ "total": {
+  "found": 244,
+  "required": 267,
+  "wrong": 1,
+  "recall": 91.38576779026218,
+  "precision": 99.59183673469387,
+  "macro_recall": 94.71408221408223,
+  "categories": {
+   "hosted / python": [
+    148,
+    159
+   ],
+   "open/other / python": [
+    85,
+    96
+   ],
+   "open/other / other": [
+    10,
+    10
+   ],
+   "hosted / other": [
+    1,
+    2
+   ]
+  }
+ }
+}

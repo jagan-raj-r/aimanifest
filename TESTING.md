@@ -233,3 +233,23 @@ Risk warnings on `mem0`: 18 of 23 checked were right and 5 wrong (a classificati
 - **Scoring needs matching names:** the output file and the key must share a file name, or the run is reported as INCOMPLETE.
 - **Cached lookups:** set `AIMANIFEST_CACHE_DIR` to a scratch folder when testing `--online`, so results do not depend on an old cache.
 - **No network in tests:** an accidental real request shows up as a slow or flaky test.
+
+## 10. Pooled benchmark and rules for changes
+
+One repository is a noisy measure (about 12 points either way), and fixing repository by repository only teaches the tool those repositories. So progress is measured on **all keyed repositories together**:
+
+```
+python benchmark/pooled.py ../Test /tmp/pooled --baseline benchmark/baseline.json
+python benchmark/pooled.py ../Test /tmp/pooled --save /tmp/new-baseline.json --sample 25 -v
+```
+
+It scans the working tree, scores every key in `benchmark/registry.json`, and prints each repository, the pooled recall and precision, and recall by category (hosted or open names, Python or other files). With `--baseline` it exits with 1 if pooled precision falls by more than one point. `benchmark/baseline.json` is the committed reference; replace it only with a run you accept.
+
+- **Burned repositories.** Once a repository's misses have been read, it is no longer unseen. `registry.json` keeps its `first_run` score, the only figure that measures accuracy on new code. Quote those, never the pooled score, as accuracy.
+- **Incomplete keys.** Names the tool reports that a key lacks are counted as wrong unless they are listed in `benchmark/extras-labels.json` as `real`. Review a sample (`--sample`) at each run and record the labels; say who labelled them.
+- **Rules for changes after a result.**
+  1. A change may be made only if at least two repositories justify it, or a public provider naming convention does. A single-repository fix is not allowed.
+  2. Re-score the pooled set. A drop of more than one point in pooled precision rejects the change.
+  3. Record the change and the repositories that triggered it in the commit message.
+  4. Test a new unseen repository before each release, run once, and add it to the registry afterwards.
+- **Needed:** 12 to 15 repositories before the pooled figure is stable to about 4 points. There are 9 now.
