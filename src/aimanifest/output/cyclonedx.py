@@ -86,7 +86,9 @@ def render(result: ScanResult) -> str:
         if group:
             entry["group"] = group
         entry["properties"] = [{"name": "aimanifest:provider", "value": component.provider},
-                               {"name": "aimanifest:listed", "value": component.listed or "no"}]
+                               {"name": "aimanifest:listed", "value": component.listed or "no"},
+                               {"name": "aimanifest:confidence", "value": component.confidence},
+                               {"name": "aimanifest:use", "value": component.use}]
         entry["evidence"] = {"occurrences": [_occurrence(e) for e in component.evidence]}
         _add_info(entry, component)
         components.append(entry)

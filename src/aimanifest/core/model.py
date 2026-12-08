@@ -28,6 +28,8 @@ class Component:
     evidence: list[Evidence] = field(default_factory=list)
     info: dict | None = None   # details from an online lookup
     listed: str | None = None  # "official" or "community" when the name is on the known-model list
+    confidence: str = "high"   # "high", "medium" or "low"; see core/confidence.py
+    use: str = "used"          # "used" or "mention"
 
 
 @dataclass
@@ -56,4 +58,5 @@ class ScanResult:
     findings: list[Finding] = field(default_factory=list)
     list_note: str | None = None   # how current the retirement list is
     online_note: str | None = None # what the online lookup found; None when it was not run
+    hidden: int = 0                # models left out by --min-confidence
     ignored_folders: list[str] = field(default_factory=list)  # skipped by name, e.g. node_modules

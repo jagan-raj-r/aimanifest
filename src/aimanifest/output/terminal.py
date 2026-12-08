@@ -59,8 +59,8 @@ def _models(result: ScanResult, verbose: bool) -> list[str]:
     rows = []
     for c in result.components:
         extra = [_license(c), ((c.info or {}).get("sha") or "-")[:7]] if online else []
-        rows.append([clean(c.id), c.provider, c.listed or "-", *extra])
-    titles = ["MODEL", "PROVIDER", "LISTED", *(["LICENSE", "VERSION"] if online else [])]
+        rows.append([clean(c.id), c.provider, c.listed or "-", c.confidence, c.use, *extra])
+    titles = ["MODEL", "PROVIDER", "LISTED", "CONFIDENCE", "USE", *(["LICENSE", "VERSION"] if online else [])]
     widths = [max(len(row[i]) for row in [titles, *rows]) for i in range(len(titles))]
     widths[0] = min(56, widths[0])
 
@@ -69,6 +69,10 @@ def _models(result: ScanResult, verbose: bool) -> list[str]:
 
     out = ["", f"LISTED: official = named in the provider's own SDK or docs; community = named by models.dev or "
                f"LiteLLM (list of {known.data()['checked']}).",
+           "CONFIDENCE: high = used in a model setting, loader or call; medium = used but unfamiliar, or only "
+           "mentioned and clearly a model; low = only mentioned and not clearly a model.",
+           "USE: used = the code loads or calls it (retirement checks apply); mention = it only appears, for "
+           "example in a table or a list of supported models.",
            "", line(titles, "FOUND IN")]
     for component, row in zip(result.components, rows):
         shown = component.evidence if verbose else component.evidence[:1]
@@ -90,6 +94,8 @@ def _models(result: ScanResult, verbose: bool) -> list[str]:
 def render(result: ScanResult, verbose: bool = False) -> str:
     out = [f"Scanned {result.files_scanned} files. Found {len(result.components)} model(s),"
            f" {len(result.weight_files)} weight file(s) and {len(result.findings)} risk(s)."]
+    if result.hidden:
+        out[0] += f" ({result.hidden} more below --min-confidence not shown.)"
     if result.components:
         out += _models(result, verbose)
     if result.weight_files:

@@ -27,17 +27,18 @@ aimanifest scan path/to/project
 aimanifest scan path/to/project --online                    # add Hugging Face licenses and versions
 aimanifest scan path/to/project --format cyclonedx -o aibom.json
 aimanifest scan path/to/project --fail-on high              # exit code 1 in CI
+aimanifest scan path/to/project --min-confidence high           # leave out names that are only mentioned
 aimanifest scan path/to/project --strict                    # exit code 1 if a file could not be read
 ```
 
 Example (from a five-line sample project):
 
 ```
-MODEL                                   PROVIDER  LISTED    FOUND IN
-gpt-4                                   openai    official  app/chat.py:7
-gpt-4o-mini                             openai    official  app/chat.py:6
-sentence-transformers/all-MiniLM-L6-v2  hf-style  -         app/chat.py:8
-someorg/custom-model                    hf-style  -         app/chat.py:9
+MODEL                                   PROVIDER  LISTED    CONFIDENCE  USE   FOUND IN
+gpt-4                                   openai    official  high        used  app/chat.py:7
+gpt-4o-mini                             openai    official  high        used  app/chat.py:6
+sentence-transformers/all-MiniLM-L6-v2  hf-style  -         high        used  app/chat.py:8
+someorg/custom-model                    hf-style  -         high        used  app/chat.py:9
 
 RISKS
   HIGH  remote-code (1): trust_remote_code runs code from the model's repository on your machine.
@@ -79,6 +80,23 @@ A saved list of known model names helps with names that follow no pattern. The r
 | `-` | On neither list. This does not mean the name is wrong |
 
 A list entry counts only where the code already suggests a model. The list is saved in the package, so nothing is sent anywhere. Sources and licenses are in [THIRD_PARTY.md](https://github.com/jagan-raj-r/aimanifest/blob/main/THIRD_PARTY.md).
+
+## Confidence
+
+Every model has a **use** and a **confidence**, so you can tell what the code does from what it merely names.
+
+| Use | Meaning |
+|---|---|
+| `used` | The code loads, calls or configures it: a model setting, a loader, a call. Retirement checks apply. |
+| `mention` | The name only appears: a table of prices, a list of supported models, a router, a prefix check. No retirement warning. |
+
+| Confidence | Meaning |
+|---|---|
+| `high` | Used, and the place or the name's shape says it is a model |
+| `medium` | Used but unfamiliar, or only mentioned and clearly a hosted or listed model |
+| `low` | Only mentioned, and neither a provider's own naming nor on a known-model list |
+
+`--min-confidence` leaves lower ones out of the list (the report says how many); risks are always kept. In CycloneDX they are `aimanifest:confidence` and `aimanifest:use`. On the 9 repositories used for development, 205 of 205 `high`-and-`used` names were in the answer keys, against 33 of 56 for `medium` mentions (most of the rest are names the keys call optional); treat `mention` entries as a list of names to look at, not as confirmed use.
 
 ## Risk checks
 

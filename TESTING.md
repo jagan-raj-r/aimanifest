@@ -253,4 +253,5 @@ It scans the working tree, scores every key in `benchmark/registry.json`, and pr
   3. Record the change and the repositories that triggered it in the commit message.
   4. Test a new unseen repository before each release, run once, and add it to the registry afterwards.
 - **Baseline history:** the committed baseline is pooled recall 95% (253/267) and precision 100%, after Tier 1 (names that clearly look like a hosted model count anywhere); before it was 91% and 100%.
+- **Confidence check:** on the 9 repositories (December 2026), `high` + `used` names were in the keys 205 of 205 times, `medium` + `used` 23 of 25, `medium` + `mention` 33 of 56 (17 more were optional entries). No `low` entries appeared. Repeat this check when the rules change.
 - **Needed:** 12 to 15 repositories before the pooled figure is stable to about 4 points. There are 9 now.
