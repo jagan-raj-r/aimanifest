@@ -25,14 +25,17 @@ class CallArgumentTest(unittest.TestCase):
         self.assertEqual(ids(code), ["gpt-4o", "gpt-4o-mini-2024-07-18", "text-embedding-3-small"])
 
     def test_text_prefixes_and_run_names_given_to_calls_are_not_models(self):
-        code = ('print("gpt-4o")\n'
-                'logger.info("gpt-4o")\n'
-                'x.startswith("gpt-4o")\n'
-                'RouteRule("o1", "openai")\n'
+        code = ('RouteRule("o1", "openai")\n'
                 'run("gpt-4o_27-01_browseruse")\n'
                 'load("someorg/some-model")\n'
                 'foo("hello world")\n')
         self.assertEqual(ids(code), [])
+
+    def test_a_name_in_text_or_a_check_is_a_mention_without_warnings(self):
+        result = run('print("gpt-4")\nlogger.info("gpt-4")\nx.startswith("gpt-4")\n')
+        self.assertEqual([c.id for c in result.components], ["gpt-4"])
+        self.assertTrue(all(e.rule.endswith(".reference") for e in result.components[0].evidence))
+        self.assertEqual(result.findings, [])
 
     def test_a_tokenizer_call_raises_no_retirement_warning(self):
         result = run('enc = tiktoken.encoding_for_model("gpt-4")\n')
@@ -51,8 +54,10 @@ class TableTest(unittest.TestCase):
         self.assertEqual(sorted(c.id for c in result.components), ["claude-haiku-4-5", "claude-sonnet-4-5"])
         self.assertEqual(result.findings, [])  # a table says what exists, not that a model is called
 
-    def test_one_listed_name_is_not_a_table(self):
-        self.assertEqual(ids('x = ("gpt-4o", 5)\n'), [])
+    def test_a_name_that_is_not_in_a_table_is_still_a_mention(self):
+        result = run('x = ("gpt-4", 5)\n')
+        self.assertEqual([c.id for c in result.components], ["gpt-4"])
+        self.assertEqual(result.findings, [])  # it is not a call, so no retirement warning
 
 
 class SettingNameTest(unittest.TestCase):

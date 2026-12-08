@@ -1,0 +1,8 @@
+{
+  "note": "Strings that look like models but are not. Matched whole, ignoring case.",
+  "encodings": ["cl100k_base", "o200k_base", "o200k_harmony", "p50k_base", "p50k_edit", "r50k_base", "k50k_base"],
+  "family_names": [
+    "gpt-3",
+    "(?:claude|gemini|grok)-\\d+(?:\\.\\d+)?"
+  ]
+}

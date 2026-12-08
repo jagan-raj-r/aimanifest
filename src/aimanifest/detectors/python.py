@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 from ..core import known
 from .names import (API_URL, CLEAR_KEY, HOSTED_ONLY_KEYS, classify, hosted_provider, is_model_key, is_tokenizer_key,
-                    unfamiliar)
+                    strong, unfamiliar)
 from .text import remote_code_lines, scan_shell
 
 # calls whose first argument names a model
@@ -359,6 +359,10 @@ class _Visitor(ast.NodeVisitor):
         if isinstance(node.value, str):
             for name in API_URL.findall(node.value):
                 self.found.setdefault((node.lineno, "google", name), Hit(node.lineno, "google", name, "python.api-url"))
+            # a name that clearly is a hosted model counts wherever it appears; if no rule above explained
+            # the place, it is only mentioned (a table, a router, a prefix list), so it raises no warning
+            if strong(node.value):
+                self.accept(node.value, node.lineno, "python.string" + REFERENCE)
 
     def visit_Module(self, node):
         self.scopes.append({**self.carry, **_bindings(node.body)})
@@ -485,10 +489,7 @@ class _Visitor(ast.NodeVisitor):
         rule = "python.call-argument" + (REFERENCE if "token" in last or "encoding" in last else self.mention())
         for arg in node.args:
             value = _text(arg)
-            result = classify(value) if value else None
-            # a bare "o1" is a route prefix, and a name with "_" is a run or file name, not a hosted model
-            if (result and result[0] not in ("hf-style", "api-catalog", "unknown")
-                    and "-" in result[1] and "_" not in result[1]):
+            if value and strong(value):
                 self.accept(value, arg.lineno, rule)
 
     def visit_List(self, node):

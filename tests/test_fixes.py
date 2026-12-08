@@ -144,6 +144,7 @@ unrelated = {"text-embedding-3-large": 1}
         self.assertEqual(sorted(c.id for c in result.components), sorted([
             "multi-qa-MiniLM-L6-cos-v1", "all-MiniLM-L6-v2", "eleven_multilingual_v2",
             "nomic-ai/nomic-embed-text-v1.5-GGUF/nomic-embed-text-v1.5.f16.gguf",
+            "text-embedding-3-large",  # a clear hosted name is listed even in an unrelated dictionary
             "text-embedding-3-small", "text-embedding-ada-002"]))
 
     def test_a_set_used_to_classify_models_gets_no_retirement_warning(self):

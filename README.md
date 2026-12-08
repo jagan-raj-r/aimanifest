@@ -68,6 +68,8 @@ Test files are skipped unless you pass `--include-tests`. The scanned code is pa
 
 There is no AI in the scanner. Names are found by rules that look at where a string appears (a model setting, a loader call, a download) and what it looks like (`gpt-…`, `claude-…`, `organisation/name`).
 
+A name that is clearly a hosted model (it follows a provider's own naming, such as `gpt-4.1`, `claude-opus-4-5`, `openai/gpt-4o` or `openai:gpt-4.1`) is listed wherever it appears in code strings, outside comments and docstrings. If the place does not show a call (a table of prices, a list of supported models, a router), it is only a mention and raises no retirement warning. Names that need more evidence (`organisation/name`, bare names) are listed only where the code clearly means a model: a model setting, a loader or a table. Tokenizer encodings such as `o200k_base`, family stems such as `gemini-3`, file names and run labels are never models.
+
 A saved list of known model names helps with names that follow no pattern. The report shows where each name is listed:
 
 | `LISTED` | Meaning |

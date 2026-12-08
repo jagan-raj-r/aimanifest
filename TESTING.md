@@ -252,4 +252,5 @@ It scans the working tree, scores every key in `benchmark/registry.json`, and pr
   2. Re-score the pooled set. A drop of more than one point in pooled precision rejects the change.
   3. Record the change and the repositories that triggered it in the commit message.
   4. Test a new unseen repository before each release, run once, and add it to the registry afterwards.
+- **Baseline history:** the committed baseline is pooled recall 95% (253/267) and precision 100%, after Tier 1 (names that clearly look like a hosted model count anywhere); before it was 91% and 100%.
 - **Needed:** 12 to 15 repositories before the pooled figure is stable to about 4 points. There are 9 now.

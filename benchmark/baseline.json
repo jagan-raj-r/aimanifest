@@ -225,27 +225,16 @@
     "tool": "52bd503"
    },
    "required": 60,
-   "found": 50,
-   "wrong": 1,
+   "found": 59,
+   "wrong": 0,
    "omitted": 2,
    "missed": [
-    "claude-3-5-haiku",
-    "claude-fable",
-    "claude-haiku-5",
-    "claude-mythos",
-    "claude-opus-4",
-    "claude-opus-4-1",
-    "claude-sonnet-4",
-    "gpt-4.1",
-    "gpt-4.1-mini",
-    "gpt-4.1-nano"
+    "claude-mythos"
    ],
-   "wrong_names": [
-    "o200k_base"
-   ],
+   "wrong_names": [],
    "categories": {
     "hosted / python": [
-     49,
+     58,
      58
     ],
     "open/other / python": [
@@ -256,15 +245,15 @@
   }
  ],
  "total": {
-  "found": 244,
+  "found": 253,
   "required": 267,
-  "wrong": 1,
-  "recall": 91.38576779026218,
-  "precision": 99.59183673469387,
-  "macro_recall": 94.71408221408223,
+  "wrong": 0,
+  "recall": 94.7565543071161,
+  "precision": 100.0,
+  "macro_recall": 96.38074888074888,
   "categories": {
    "hosted / python": [
-    148,
+    157,
     159
    ],
    "open/other / python": [
