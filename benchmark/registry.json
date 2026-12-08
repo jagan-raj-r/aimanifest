@@ -1,14 +1,86 @@
 {
   "note": "Every repository here has had its misses read, so none is unseen any more. first_run is the score on the first and only run before that happened; it is the only figure that measures accuracy on new code.",
   "repositories": [
-    {"key": "keys/llama-cookbook.json", "role": "dev", "first_run": null},
-    {"key": "keys/ml-fastvlm.json", "role": "dev", "first_run": null},
-    {"key": "keys/semantic-kernel.json", "role": "dev", "first_run": null},
-    {"key": "keys-holdout/cookbook.json", "role": "holdout", "first_run": {"recall": 52, "precision": 100, "tool": "early"}},
-    {"key": "keys-holdout/smolagents.json", "role": "holdout", "first_run": {"recall": 82, "precision": 100, "tool": "early"}},
-    {"key": "keys-holdout/lightrag.json", "role": "holdout", "first_run": {"recall": 58, "precision": 100, "tool": "early"}},
-    {"key": "keys-holdout/mem0.json", "role": "holdout", "first_run": {"recall": 83, "precision": 100, "tool": "early"}},
-    {"key": "keys-holdout/dspy.json", "role": "holdout", "commit": "a2adec5", "first_run": {"recall": 31, "precision": 100, "tool": "67ce1e8"}},
-    {"key": "keys-holdout/gpt-researcher.json", "role": "holdout", "commit": "38bfe68", "first_run": {"recall": 83, "precision": 94, "tool": "52bd503"}}
+    {
+      "key": "keys/llama-cookbook.json",
+      "role": "dev",
+      "first_run": null
+    },
+    {
+      "key": "keys/ml-fastvlm.json",
+      "role": "dev",
+      "first_run": null
+    },
+    {
+      "key": "keys/semantic-kernel.json",
+      "role": "dev",
+      "first_run": null
+    },
+    {
+      "key": "keys-holdout/cookbook.json",
+      "role": "holdout",
+      "first_run": {
+        "recall": 52,
+        "precision": 100,
+        "tool": "early"
+      }
+    },
+    {
+      "key": "keys-holdout/smolagents.json",
+      "role": "holdout",
+      "first_run": {
+        "recall": 82,
+        "precision": 100,
+        "tool": "early"
+      }
+    },
+    {
+      "key": "keys-holdout/lightrag.json",
+      "role": "holdout",
+      "first_run": {
+        "recall": 58,
+        "precision": 100,
+        "tool": "early"
+      }
+    },
+    {
+      "key": "keys-holdout/mem0.json",
+      "role": "holdout",
+      "first_run": {
+        "recall": 83,
+        "precision": 100,
+        "tool": "early"
+      }
+    },
+    {
+      "key": "keys-holdout/dspy.json",
+      "role": "holdout",
+      "commit": "a2adec5",
+      "first_run": {
+        "recall": 31,
+        "precision": 100,
+        "tool": "67ce1e8"
+      }
+    },
+    {
+      "key": "keys-holdout/gpt-researcher.json",
+      "role": "holdout",
+      "commit": "38bfe68",
+      "first_run": {
+        "recall": 83,
+        "precision": 94,
+        "tool": "52bd503"
+      }
+    },
+    {
+      "key": "keys-holdout/crewai-examples.json",
+      "role": "holdout",
+      "commit": "da94a91",
+      "first_run": {
+        "recall": 80,
+        "precision": 100,
+        "tool": "29c93c7"
+      }
+    }
   ]
 }

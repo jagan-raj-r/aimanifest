@@ -126,18 +126,14 @@
     "tool": "early"
    },
    "required": 48,
-   "found": 38,
+   "found": 42,
    "wrong": 0,
    "omitted": 0,
    "missed": [
-    "FRIDA:latest",
     "anthropic.claude-3-5-sonnet-20241022-v2:0",
     "arctic-embed",
     "en_core_web_sm",
-    "glm-4-flashx",
-    "mistral-nemo:latest",
     "nvidia/llama-3.1-nemotron-70b-instruct",
-    "qwen2.5-coder:7b",
     "solar-mini",
     "zh_core_web_sm"
    ],
@@ -156,7 +152,7 @@
      1
     ],
     "open/other / python": [
-     26,
+     30,
      35
     ]
    }
@@ -242,23 +238,50 @@
      2
     ]
    }
+  },
+  {
+   "name": "crewAIInc__crewAI-examples",
+   "role": "holdout",
+   "first_run": {
+    "recall": 80,
+    "precision": 100,
+    "tool": "29c93c7"
+   },
+   "required": 10,
+   "found": 9,
+   "wrong": 0,
+   "omitted": 0,
+   "missed": [
+    "openhermes"
+   ],
+   "wrong_names": [],
+   "categories": {
+    "hosted / python": [
+     6,
+     6
+    ],
+    "open/other / python": [
+     3,
+     4
+    ]
+   }
   }
  ],
  "total": {
-  "found": 253,
-  "required": 267,
+  "found": 266,
+  "required": 277,
   "wrong": 0,
-  "recall": 94.7565543071161,
+  "recall": 96.028880866426,
   "precision": 100.0,
-  "macro_recall": 96.38074888074888,
+  "macro_recall": 96.57600732600733,
   "categories": {
    "hosted / python": [
-    157,
-    159
+    163,
+    165
    ],
    "open/other / python": [
-    85,
-    96
+    92,
+    100
    ],
    "open/other / other": [
     10,

@@ -1,0 +1,123 @@
+{
+ "repo": "crewAIInc__crewAI-examples",
+ "url": "https://github.com/crewAIInc/crewAI-examples",
+ "scope": [
+  "."
+ ],
+ "required": [
+  {
+   "id": "gpt-4o-mini",
+   "aliases": [
+    "openai:gpt-4o-mini"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "crews/industry-agents/industry-specialized-agents.ipynb:cell19",
+    "crews/industry-agents/industry-specialized-agents.ipynb:cell21",
+    "crews/industry-agents/industry-specialized-agents.ipynb:cell23",
+    "crews/markdown_validator/src/markdown_validator/main.py:16",
+    "notebooks/Flows_101/crewai_flows_101.ipynb:cell10",
+    "notebooks/QA Agent/crewai.ipynb:cell5",
+    "notebooks/QA Agent/crewai.ipynb:cell9",
+    "notebooks/QA Agent/laggraph.ipynb:cell11",
+    "notebooks/Simple QA Crew + Flow/simple_qa_agentic_flow.ipynb:cell5",
+    "notebooks/Simple QA Crew + Flow/simple_qa_agentic_flow.ipynb:cell9"
+   ]
+  },
+  {
+   "id": "gpt-4o",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "flows/email_auto_responder_flow/src/email_auto_responder_flow/crews/email_filter_crew/email_filter_crew.py:17",
+    "flows/write_a_book_with_flows/src/write_a_book_with_flows/crews/outline_book_crew/outline_crew.py:14",
+    "flows/write_a_book_with_flows/src/write_a_book_with_flows/crews/write_book_chapter_crew/write_book_chapter_crew.py:14",
+    "notebooks/Coding Assistant/coding_assistant_eval.ipynb:cell8",
+    "notebooks/Coding Assistant/coding_assistant_eval.ipynb:cell21"
+   ]
+  },
+  {
+   "id": "gpt-4",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "flows/meeting_assistant_flow/src/meeting_assistant_flow/crews/meeting_assistant_crew/meeting_assistant_crew.py:16",
+    "crews/starter_template/agents.py:13"
+   ]
+  },
+  {
+   "id": "gpt-3.5-turbo",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "crews/starter_template/agents.py:12"
+   ]
+  },
+  {
+   "id": "gpt-4-turbo",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "notebooks/QA Agent/laggraph.ipynb:cell11"
+   ]
+  },
+  {
+   "id": "claude-3-opus-20240229",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "notebooks/Coding Assistant/coding_assistant_eval.ipynb:cell9"
+   ]
+  },
+  {
+   "id": "llama3.1",
+   "aliases": [],
+   "v01": true,
+   "note": "Ollama",
+   "locations": [
+    "crews/stock_analysis/src/stock_analysis/crew.py:14"
+   ]
+  },
+  {
+   "id": "openhermes",
+   "aliases": [],
+   "v01": true,
+   "note": "Ollama",
+   "locations": [
+    "crews/starter_template/agents.py:14"
+   ]
+  },
+  {
+   "id": "meta/llama-3.1-8b-instruct",
+   "aliases": [
+    "nvidia_nim/meta/llama-3.1-8b-instruct"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "integrations/nvidia_models/intro/main.py:118",
+    "integrations/nvidia_models/marketing_strategy/src/marketing_posts/crew.py:18"
+   ]
+  },
+  {
+   "id": "meta/llama-2-7b-chat",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "integrations/nvidia_models/marketing_strategy/marketing_posts.ipynb:cell6"
+   ]
+  }
+ ],
+ "optional": [
+  "gpt35 (Azure deployment name default, integrations/azure_model/main.py:12)",
+  "OpenAIEmbeddings() default (notebooks/QA Agent/laggraph.ipynb, no literal)",
+  "gpt-4 (docstring only, crews/landing_page_generator/src/landing_page_generator/main.py:15)"
+ ]
+}

@@ -219,6 +219,8 @@ Each is the first and only run on a repository the tool had not been tuned on. K
 | `HKUDS/LightRAG` | 2026-12 | 58% (28/48) | 100% | 21% / 12% | 2% |
 | `mem0ai/mem0` | 2026-12 | 83% (35/42) | 100% | 12% / 9% | 2% |
 | `stanfordnlp/dspy` (commit a2adec5, tool 67ce1e8) | 2026-12 | 31% (8/26) | 100% | not run | not run |
+| `assafelovic/gpt-researcher` (commit 38bfe68, tool 52bd503) | 2026-12 | 83% (50/60) | 94% (2 of 3 "wrong" were real models the key omitted) | not run | not run |
+| `crewAIInc/crewAI-examples` (commit da94a91, tool 29c93c7) | 2026-12 | 80% (8/10) | 100% | not run | not run |
 
 On `dspy` the 18 misses came from where names appear (calls such as `dspy.LM("openai/gpt-4o")`, a table of name and limit pairs, `lm_name` settings), not from name shapes. After fixing them the same key scores 92% (24/26) with 80% precision: the two misses are a bare `bert-base-uncased` default and a name the key found only in a markdown cell, and the six "wrong" entries are real members of a table the key listed only half of.
 
@@ -254,4 +256,5 @@ It scans the working tree, scores every key in `benchmark/registry.json`, and pr
   4. Test a new unseen repository before each release, run once, and add it to the registry afterwards.
 - **Baseline history:** the committed baseline is pooled recall 95% (253/267) and precision 100%, after Tier 1 (names that clearly look like a hosted model count anywhere); before it was 91% and 100%.
 - **Confidence check:** on the 9 repositories (December 2026), `high` + `used` names were in the keys 205 of 205 times, `medium` + `used` 23 of 25, `medium` + `mention` 33 of 56 (17 more were optional entries). No `low` entries appeared. Repeat this check when the rules change.
-- **Needed:** 12 to 15 repositories before the pooled figure is stable to about 4 points. There are 9 now.
+- **Baseline now:** pooled recall 96% (266/277, 10 repositories) and precision 100%, after weak names in clear settings were allowed to carry a `name:tag` or digit signal and parameter defaults became model settings (LightRAG and crewAI-examples).
+- **Needed:** 12 to 15 repositories before the pooled figure is stable to about 4 points. There are 10 now.

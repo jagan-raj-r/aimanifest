@@ -544,7 +544,7 @@ class _Visitor(ast.NodeVisitor):
         pairs = list(zip(args[len(args) - len(node.args.defaults):], node.args.defaults))
         pairs += [(a, d) for a, d in zip(node.args.kwonlyargs, node.args.kw_defaults) if d is not None]
         for arg, default in pairs:
-            self.assigned(arg.arg, default)
+            self.assigned(arg.arg, default, direct=True)  # a parameter named model is a model setting
         self.functions.append(node.name)
         self.tokenizers.append(any(
             isinstance(n, (ast.Import, ast.ImportFrom))

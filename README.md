@@ -69,7 +69,7 @@ Test files are skipped unless you pass `--include-tests`. The scanned code is pa
 
 There is no AI in the scanner. Names are found by rules that look at where a string appears (a model setting, a loader call, a download) and what it looks like (`gpt-…`, `claude-…`, `organisation/name`).
 
-A name that is clearly a hosted model (it follows a provider's own naming, such as `gpt-4.1`, `claude-opus-4-5`, `openai/gpt-4o` or `openai:gpt-4.1`) is listed wherever it appears in code strings, outside comments and docstrings. If the place does not show a call (a table of prices, a list of supported models, a router), it is only a mention and raises no retirement warning. Names that need more evidence (`organisation/name`, bare names) are listed only where the code clearly means a model: a model setting, a loader or a table. Tokenizer encodings such as `o200k_base`, family stems such as `gemini-3`, file names and run labels are never models.
+A name that is clearly a hosted model (it follows a provider's own naming, such as `gpt-4.1`, `claude-opus-4-5`, `openai/gpt-4o` or `openai:gpt-4.1`) is listed wherever it appears in code strings, outside comments and docstrings. If the place does not show a call (a table of prices, a list of supported models, a router), it is only a mention and raises no retirement warning. Names that need more evidence (`organisation/name`, bare names) are listed only where the code clearly means a model: a model setting, a parameter default, a loader or a table. An unfamiliar name in a model setting must carry a signal, a `name:tag` (`mistral-nemo:latest`) or a digit with a separator (`llama3.1`, `all-MiniLM-L6-v2`); a plain word or a hyphenated word without a digit (`openhermes`, `arctic-embed`) could be a label and is missed. Tokenizer encodings such as `o200k_base`, family stems such as `gemini-3`, file names and run labels are never models.
 
 A saved list of known model names helps with names that follow no pattern. The report shows where each name is listed:
 
@@ -143,12 +143,14 @@ Measured on public repositories the tool had not seen, labelled by a separate AI
 | `HKUDS/LightRAG` | 48 | 58% | 100% |
 | `mem0ai/mem0` | 42 | 83% | 100% |
 | `stanfordnlp/dspy` | 26 | 31% | 100% |
+| `assafelovic/gpt-researcher` | 60 | 83% | 94% |
+| `crewAIInc/crewAI-examples` | 10 | 80% | 100% |
 
 On the same repositories, cdxgen found 12–21% with 9–12% of its entries correct, and ai-bom found 2–29%.
 
 Read these figures with care:
 
-- **Recall varies a lot between repositories** (31% to 83% across the tests, including an earlier one). The latest, `dspy`, is full of notebooks and a vendored library, and it is the lowest. After fixing what it showed, the tool scores 92% on `dspy`, but that repository is no longer unseen. Expect to miss some models, most often unusual names and names chosen at run time.
+- **Recall varies a lot between repositories** (31% to 83% across the tests, including an earlier one). `dspy`, full of notebooks and a vendored library, is the lowest. After fixing what each test showed, those repositories score 88% to 100%, but they are no longer unseen, so those scores say nothing about new code. `crewAI-examples` has only 10 models, so one miss is 10 points. Expect to miss some models, most often unusual names and names chosen at run time.
 - The answer keys were made by an AI agent and **have not been checked by a person**.
 - The tool was improved after each test, so these are not figures for the current version; later repositories are the better guide.
 - In a check of 23 risk warnings on `mem0`, 18 were correct and 5 were wrong. The cause (names in a classification set) was fixed afterwards, and the fix has not been tested on a new repository.

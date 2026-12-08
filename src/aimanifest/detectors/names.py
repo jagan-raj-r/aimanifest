@@ -23,8 +23,10 @@ MODEL_KEY = re.compile(
     r"|repo_id|(?:default|pretrained)_checkpoint)$", re.IGNORECASE)
 # settings so clearly about one model that an unfamiliar name is still reported
 CLEAR_KEY = re.compile(r"(?:^|_)(?:model|model_id)$|^model_name$", re.IGNORECASE)
-# words joined by - or _, with a digit somewhere: all-MiniLM-L6-v2, eleven_multilingual_v2
-UNFAMILIAR = re.compile(r"(?=.*[0-9])[a-z][a-z0-9]*(?:[-_][a-z0-9.]+)*[-_][a-z0-9.]*[a-z0-9]", re.IGNORECASE)
+# one token with a model signal: a name:tag (mistral-nemo:latest) or a digit with a separator (all-MiniLM-L6-v2,
+# llama3.1). Words without either (default, studio-default, openhermes) are as likely to be labels, so no.
+UNFAMILIAR = re.compile(r"[a-z][a-z0-9]*(?:\.[a-z0-9]+)*(?:[-_:][a-z0-9]+(?:\.[a-z0-9]+)*)*",
+                        re.IGNORECASE)
 GGUF_PATH = re.compile(r"[\w.-]+/[\w.-]+/[\w.-]+\.gguf", re.IGNORECASE)
 # no real model name is this long; longer strings are not tried, which also keeps the patterns fast
 MAX_NAME = 200
@@ -147,7 +149,9 @@ def unfamiliar(value: str) -> tuple[str, str] | None:
         return None
     if GGUF_PATH.fullmatch(value):  # LM Studio names a model by org/repo/file.gguf
         return "unknown", value
-    if (UNFAMILIAR.fullmatch(value) and not value.lower().startswith(PLACEHOLDERS)
+    tagged = re.fullmatch(r"[^:]+:(?:latest|[\w.-]*\d[\w.-]*)", value)  # name:tag, the way Ollama writes it
+    signal = tagged or (re.search(r"[-_.]", value) and re.search(r"[0-9]", value))
+    if (signal and UNFAMILIAR.fullmatch(value) and not value.lower().startswith(PLACEHOLDERS)
             and not value.lower().endswith(FILE_SUFFIXES)):
         return "unknown", value
     return None
