@@ -16,3 +16,5 @@ Test/
 results/
 *.log
 aibom.json
+# personal planning notes
+PLAN.md
