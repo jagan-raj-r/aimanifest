@@ -218,6 +218,11 @@ Each is the first and only run on a repository the tool had not been tuned on. K
 | `huggingface/smolagents` | 2026-12 | 82% (14/17) | 100% | 18% / 11% | 29% |
 | `HKUDS/LightRAG` | 2026-12 | 58% (28/48) | 100% | 21% / 12% | 2% |
 | `mem0ai/mem0` | 2026-12 | 83% (35/42) | 100% | 12% / 9% | 2% |
+| `stanfordnlp/dspy` (commit a2adec5, tool 67ce1e8) | 2026-12 | 31% (8/26) | 100% | not run | not run |
+| `assafelovic/gpt-researcher` (commit 38bfe68, tool 52bd503) | 2026-12 | 83% (50/60) | 94% (2 of 3 "wrong" were real models the key omitted) | not run | not run |
+| `crewAIInc/crewAI-examples` (commit da94a91, tool 29c93c7) | 2026-12 | 80% (8/10) | 100% | not run | not run |
+
+On `dspy` the 18 misses came from where names appear (calls such as `dspy.LM("openai/gpt-4o")`, a table of name and limit pairs, `lm_name` settings), not from name shapes. After fixing them the same key scores 92% (24/26) with 80% precision: the two misses are a bare `bert-base-uncased` default and a name the key found only in a markdown cell, and the six "wrong" entries are real members of a table the key listed only half of.
 
 Risk warnings on `mem0`: 18 of 23 checked were right and 5 wrong (a classification set); fixed afterwards.
 
@@ -230,3 +235,26 @@ Risk warnings on `mem0`: 18 of 23 checked were right and 5 wrong (a classificati
 - **Scoring needs matching names:** the output file and the key must share a file name, or the run is reported as INCOMPLETE.
 - **Cached lookups:** set `AIMANIFEST_CACHE_DIR` to a scratch folder when testing `--online`, so results do not depend on an old cache.
 - **No network in tests:** an accidental real request shows up as a slow or flaky test.
+
+## 10. Pooled benchmark and rules for changes
+
+One repository is a noisy measure (about 12 points either way), and fixing repository by repository only teaches the tool those repositories. So progress is measured on **all keyed repositories together**:
+
+```
+python benchmark/pooled.py ../Test /tmp/pooled --baseline benchmark/baseline.json
+python benchmark/pooled.py ../Test /tmp/pooled --save /tmp/new-baseline.json --sample 25 -v
+```
+
+It scans the working tree, scores every key in `benchmark/registry.json`, and prints each repository, the pooled recall and precision, and recall by category (hosted or open names, Python or other files). With `--baseline` it exits with 1 if pooled precision falls by more than one point. `benchmark/baseline.json` is the committed reference; replace it only with a run you accept.
+
+- **Burned repositories.** Once a repository's misses have been read, it is no longer unseen. `registry.json` keeps its `first_run` score, the only figure that measures accuracy on new code. Quote those, never the pooled score, as accuracy.
+- **Incomplete keys.** Names the tool reports that a key lacks are counted as wrong unless they are listed in `benchmark/extras-labels.json` as `real`. Review a sample (`--sample`) at each run and record the labels; say who labelled them.
+- **Rules for changes after a result.**
+  1. A change may be made only if at least two repositories justify it, or a public provider naming convention does. A single-repository fix is not allowed.
+  2. Re-score the pooled set. A drop of more than one point in pooled precision rejects the change.
+  3. Record the change and the repositories that triggered it in the commit message.
+  4. Test a new unseen repository before each release, run once, and add it to the registry afterwards.
+- **Baseline history:** the committed baseline is pooled recall 95% (253/267) and precision 100%, after Tier 1 (names that clearly look like a hosted model count anywhere); before it was 91% and 100%.
+- **Confidence check:** on the 9 repositories (December 2026), `high` + `used` names were in the keys 205 of 205 times, `medium` + `used` 23 of 25, `medium` + `mention` 33 of 56 (17 more were optional entries). No `low` entries appeared. Repeat this check when the rules change.
+- **Baseline now:** pooled recall 96% (266/277, 10 repositories) and precision 100%, after weak names in clear settings were allowed to carry a `name:tag` or digit signal and parameter defaults became model settings (LightRAG and crewAI-examples).
+- **Needed:** 12 to 15 repositories before the pooled figure is stable to about 4 points. There are 10 now.

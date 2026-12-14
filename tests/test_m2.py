@@ -46,7 +46,7 @@ class ScanTest(unittest.TestCase):
     def models(self):
         return [(c.provider, c.id) for c in scan(self.root).components]
 
-    def test_hosted_models_need_a_model_context(self):
+    def test_hosted_names_without_a_model_context_are_only_mentions(self):
         write(self.root, "a.py", '''
 client.chat.completions.create(model="gpt-4o")
 Embedding(deployment_name="text-embedding-3-large")
@@ -55,8 +55,13 @@ if name.startswith("gpt-4"):
     label = "claude-3-opus"
 ''')
         write(self.root, "c.yml", "model: claude-3-5-sonnet\n")
-        self.assertEqual(self.models(), [("anthropic", "claude-3-5-sonnet"), ("openai", "gpt-4o"),
+        # a name that clearly is a hosted model is listed wherever it appears; a private deployment name is not
+        self.assertEqual(self.models(), [("anthropic", "claude-3-5-sonnet"), ("anthropic", "claude-3-opus"),
+                                         ("openai", "gpt-4"), ("openai", "gpt-4o"),
                                          ("openai", "text-embedding-3-large")])
+        mentions = {c.id for c in scan(self.root).components
+                    if all(e.rule.endswith(".reference") for e in c.evidence)}
+        self.assertEqual(mentions, {"claude-3-opus", "gpt-4"})
 
     def test_fallback_lists(self):
         write(self.root, "a.py", """

@@ -11,6 +11,7 @@ from pathlib import Path
 
 from . import __version__
 from .checks.rules import SEVERITIES
+from .core import confidence
 from .core.scanner import ScanError, scan
 from .enrich import huggingface
 from .output import cyclonedx, terminal
@@ -42,6 +43,8 @@ def _run(argv) -> int:
     command.add_argument("-v", "--verbose", action="store_true", help="show every location")
     command.add_argument("--fail-on", choices=SEVERITIES,
                          help="exit with code 1 if a risk of this severity or higher is found")
+    command.add_argument("--min-confidence", choices=confidence.LEVELS, default="low",
+                         help="only list models at or above this confidence (default: all)")
     command.add_argument("--strict", action="store_true",
                          help="exit with code 1 if any file or folder could not be read")
     command.add_argument("--online", action="store_true",
@@ -56,6 +59,7 @@ def _run(argv) -> int:
         result = scan(root, include_tests=args.include_tests)
         if args.online:
             huggingface.enrich(result)
+        result = confidence.at_least(result, args.min_confidence)
         text = (cyclonedx.render(result) if args.format == "cyclonedx"
                 else terminal.render(result, args.verbose))
         if args.output:

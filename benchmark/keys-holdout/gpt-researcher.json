@@ -1,0 +1,673 @@
+{
+ "repo": "assafelovic__gpt-researcher",
+ "url": "https://github.com/assafelovic/gpt-researcher",
+ "scope": [
+  "."
+ ],
+ "required": [
+  {
+   "id": "gpt-4o",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/utils/costs.py:53",
+    "gpt_researcher/actions/utils.py:100",
+    "evals/hallucination_eval/evaluate.py:21",
+    "evals/quality_eval/benchmark.py:56",
+    "evals/quality_eval/benchmark.py:58",
+    "multi_agents/ag2/agents/orchestrator.py:44",
+    "multi_agents/agent.py:8",
+    "backend/report_type/deep_research/example.py:18"
+   ]
+  },
+  {
+   "id": "gpt-4o-mini",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/utils/costs.py:52",
+    "gpt_researcher/actions/utils.py:101",
+    "gpt_researcher/config/config.py:217",
+    "evals/quality_eval/benchmark.py:57",
+    "evals/quality_eval/benchmark.py:59"
+   ]
+  },
+  {
+   "id": "gpt-4",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/actions/utils.py:98",
+    "docs/docs/examples/examples.ipynb:cell8"
+   ]
+  },
+  {
+   "id": "gpt-4-turbo",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "evals/quality_eval/benchmark.py:62",
+    "evals/quality_eval/benchmark.py:89",
+    "evals/quality_eval/perturbation.py:234",
+    "evals/quality_eval/run_eval.py:45",
+    "evals/simple_evals/run_eval.py:22"
+   ]
+  },
+  {
+   "id": "gpt-4-32k",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/actions/utils.py:99"
+   ]
+  },
+  {
+   "id": "gpt-3.5-turbo",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/actions/utils.py:97"
+   ]
+  },
+  {
+   "id": "gpt-4.1",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/utils/costs.py:51",
+    "evals/quality_eval/run_eval.py:281",
+    "evals/simple_evals/run_eval.py:220"
+   ]
+  },
+  {
+   "id": "gpt-4.1-mini",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/utils/costs.py:49"
+   ]
+  },
+  {
+   "id": "gpt-4.1-nano",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/utils/costs.py:50"
+   ]
+  },
+  {
+   "id": "o1",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:54"
+   ]
+  },
+  {
+   "id": "o1-mini",
+   "aliases": [
+    "o1-mini-2024-09-12"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:52",
+    "gpt_researcher/llm_provider/generic/base.py:53"
+   ]
+  },
+  {
+   "id": "o1-preview",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:58"
+   ]
+  },
+  {
+   "id": "o1-2024-12-17",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:55"
+   ]
+  },
+  {
+   "id": "o3",
+   "aliases": [
+    "o3-2025-04-16"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:59",
+    "gpt_researcher/llm_provider/generic/base.py:121",
+    "gpt_researcher/utils/costs.py:56",
+    "gpt_researcher/llm_provider/generic/base.py:60",
+    "gpt_researcher/llm_provider/generic/base.py:122"
+   ]
+  },
+  {
+   "id": "o3-mini",
+   "aliases": [
+    "o3-mini-2025-01-31"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:56",
+    "gpt_researcher/llm_provider/generic/base.py:119",
+    "gpt_researcher/utils/costs.py:55",
+    "gpt_researcher/actions/utils.py:102",
+    "backend/report_type/deep_research/example.py:19",
+    "gpt_researcher/llm_provider/generic/base.py:57",
+    "gpt_researcher/llm_provider/generic/base.py:120"
+   ]
+  },
+  {
+   "id": "o4-mini",
+   "aliases": [
+    "o4-mini-2025-04-16"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:61",
+    "gpt_researcher/llm_provider/generic/base.py:123",
+    "gpt_researcher/utils/costs.py:54",
+    "gpt_researcher/llm_provider/generic/base.py:62",
+    "gpt_researcher/llm_provider/generic/base.py:124"
+   ]
+  },
+  {
+   "id": "gpt-5",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:64",
+    "gpt_researcher/utils/costs.py:48"
+   ]
+  },
+  {
+   "id": "gpt-5-mini",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:65",
+    "gpt_researcher/utils/costs.py:46"
+   ]
+  },
+  {
+   "id": "gpt-5-nano",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:66",
+    "gpt_researcher/utils/costs.py:47"
+   ]
+  },
+  {
+   "id": "gpt-5.4",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:67",
+    "gpt_researcher/llm_provider/generic/base.py:125",
+    "gpt_researcher/utils/costs.py:45",
+    "gpt_researcher/config/variables/default.py:10",
+    "deep_agents/agent.py:64",
+    "deep_agents/breadth_benchmark.py:164",
+    "deep_agents/breadth_benchmark.py:165",
+    "deep_agents/drb_generate.py:85",
+    "deep_agents/hybrid_benchmark.py:171",
+    "deep_agents/hybrid_benchmark.py:172",
+    "deep_agents/recency_benchmark.py:270",
+    "deep_agents/recency_benchmark.py:271",
+    "deep_agents/report_benchmark.py:158",
+    "deep_agents/report_benchmark.py:159",
+    "evals/context_filter/judge.py:102"
+   ]
+  },
+  {
+   "id": "gpt-5.4-mini",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:68",
+    "gpt_researcher/llm_provider/generic/base.py:126",
+    "gpt_researcher/utils/costs.py:43",
+    "gpt_researcher/config/variables/default.py:8",
+    "evals/context_filter/judge.py:103"
+   ]
+  },
+  {
+   "id": "gpt-5.4-nano",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:69",
+    "gpt_researcher/llm_provider/generic/base.py:127",
+    "gpt_researcher/utils/costs.py:44"
+   ]
+  },
+  {
+   "id": "gpt-5.4-pro",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:70",
+    "gpt_researcher/llm_provider/generic/base.py:128",
+    "gpt_researcher/utils/costs.py:42"
+   ]
+  },
+  {
+   "id": "gpt-5.5",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:71",
+    "gpt_researcher/llm_provider/generic/base.py:129",
+    "gpt_researcher/utils/costs.py:41"
+   ]
+  },
+  {
+   "id": "gpt-5.5-pro",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:72",
+    "gpt_researcher/llm_provider/generic/base.py:130",
+    "gpt_researcher/utils/costs.py:40"
+   ]
+  },
+  {
+   "id": "gpt-5.6-luna",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:73",
+    "gpt_researcher/llm_provider/generic/base.py:131",
+    "gpt_researcher/utils/costs.py:39"
+   ]
+  },
+  {
+   "id": "gpt-5.6-terra",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:74",
+    "gpt_researcher/llm_provider/generic/base.py:132",
+    "gpt_researcher/utils/costs.py:38"
+   ]
+  },
+  {
+   "id": "gpt-5.6-sol",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:75",
+    "gpt_researcher/llm_provider/generic/base.py:133",
+    "gpt_researcher/utils/costs.py:37"
+   ]
+  },
+  {
+   "id": "gpt-6-luna",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:76",
+    "gpt_researcher/llm_provider/generic/base.py:134",
+    "gpt_researcher/utils/costs.py:36"
+   ]
+  },
+  {
+   "id": "gpt-6-sol",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:77",
+    "gpt_researcher/llm_provider/generic/base.py:135",
+    "gpt_researcher/utils/costs.py:35",
+    "gpt_researcher/config/variables/default.py:9"
+   ]
+  },
+  {
+   "id": "gpt-6-astra",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:78",
+    "gpt_researcher/llm_provider/generic/base.py:136",
+    "gpt_researcher/utils/costs.py:34"
+   ]
+  },
+  {
+   "id": "gpt-6.1-terra",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:79",
+    "gpt_researcher/llm_provider/generic/base.py:137",
+    "gpt_researcher/utils/costs.py:33"
+   ]
+  },
+  {
+   "id": "gpt-6.1-sol",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:80",
+    "gpt_researcher/llm_provider/generic/base.py:138",
+    "gpt_researcher/utils/costs.py:32"
+   ]
+  },
+  {
+   "id": "deepseek-reasoner",
+   "aliases": [
+    "deepseek/deepseek-reasoner"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:51"
+   ]
+  },
+  {
+   "id": "claude-sonnet-4-5",
+   "aliases": [
+    "claude-sonnet-4-5-20250929",
+    "claude-4-sonnet"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:82",
+    "gpt_researcher/utils/costs.py:66",
+    "gpt_researcher/llm_provider/generic/base.py:83"
+   ]
+  },
+  {
+   "id": "claude-sonnet-4-6",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:84",
+    "gpt_researcher/utils/costs.py:65",
+    "gpt_researcher/utils/costs.py:75"
+   ]
+  },
+  {
+   "id": "claude-opus-4-5",
+   "aliases": [
+    "claude-4-opus"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:85",
+    "gpt_researcher/utils/costs.py:62"
+   ]
+  },
+  {
+   "id": "claude-opus-4-6",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:86",
+    "gpt_researcher/utils/costs.py:61",
+    "gpt_researcher/utils/costs.py:74"
+   ]
+  },
+  {
+   "id": "claude-opus-4-7",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:87",
+    "gpt_researcher/llm_provider/generic/base.py:95",
+    "gpt_researcher/utils/costs.py:60",
+    "gpt_researcher/utils/costs.py:73"
+   ]
+  },
+  {
+   "id": "claude-opus-4-8",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:96"
+   ]
+  },
+  {
+   "id": "claude-opus-4-1",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/utils/costs.py:63"
+   ]
+  },
+  {
+   "id": "claude-opus-4",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/utils/costs.py:64"
+   ]
+  },
+  {
+   "id": "claude-sonnet-4",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/utils/costs.py:67"
+   ]
+  },
+  {
+   "id": "claude-haiku-4-5",
+   "aliases": [
+    "claude-haiku-4-5-20251001"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:88",
+    "gpt_researcher/utils/costs.py:68",
+    "gpt_researcher/llm_provider/generic/base.py:89"
+   ]
+  },
+  {
+   "id": "claude-3-5-haiku",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/utils/costs.py:69"
+   ]
+  },
+  {
+   "id": "claude-opus-5",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:97"
+   ]
+  },
+  {
+   "id": "claude-sonnet-5",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:98"
+   ]
+  },
+  {
+   "id": "claude-haiku-5",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:99"
+   ]
+  },
+  {
+   "id": "claude-fable",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:100"
+   ]
+  },
+  {
+   "id": "claude-mythos",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/generic/base.py:101"
+   ]
+  },
+  {
+   "id": "text-embedding-3-small",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/config/variables/default.py:5",
+    "gpt_researcher/memory/embeddings.py:31",
+    "gpt_researcher/memory/embeddings.py:71"
+   ]
+  },
+  {
+   "id": "text-embedding-3-large",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/config/config.py:108",
+    "gpt_researcher/config/config.py:110",
+    "gpt_researcher/config/config.py:246"
+   ]
+  },
+  {
+   "id": "sentence-transformers/all-MiniLM-L6-v2",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/config/config.py:112"
+   ]
+  },
+  {
+   "id": "gemini-embedding-2",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/config/config.py:116"
+   ]
+  },
+  {
+   "id": "gemini-2.5-flash-image",
+   "aliases": [
+    "models/gemini-2.5-flash-image"
+   ],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/config/variables/default.py:54",
+    "gpt_researcher/llm_provider/image/image_generator.py:33",
+    "gpt_researcher/llm_provider/image/image_generator.py:34",
+    "gpt_researcher/llm_provider/image/image_generator.py:46",
+    "docker-compose.yml:21"
+   ]
+  },
+  {
+   "id": "gemini-2.0-flash-exp-image-generation",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/image/image_generator.py:35"
+   ]
+  },
+  {
+   "id": "gemini-3-pro-image-preview",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/image/image_generator.py:36"
+   ]
+  },
+  {
+   "id": "imagen-4.0-generate-001",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/image/image_generator.py:41"
+   ]
+  },
+  {
+   "id": "imagen-4.0-fast-generate-001",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/image/image_generator.py:42"
+   ]
+  },
+  {
+   "id": "imagen-4.0-ultra-generate-001",
+   "aliases": [],
+   "v01": true,
+   "note": "",
+   "locations": [
+    "gpt_researcher/llm_provider/image/image_generator.py:43"
+   ]
+  }
+ ],
+ "optional": [
+  "flux (ModelslabImageGenerator DEFAULT_MODEL)",
+  "Embeddings (gigachat embedding default)",
+  "gpt-5.5 / gpt-5.5-pro / gpt-5.4-mini etc. as benchmark fact strings in deep_agents/breadth_benchmark.py:115-119",
+  "local default 'custom' embedding model name (config.py:106)"
+ ]
+}

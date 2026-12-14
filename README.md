@@ -27,17 +27,18 @@ aimanifest scan path/to/project
 aimanifest scan path/to/project --online                    # add Hugging Face licenses and versions
 aimanifest scan path/to/project --format cyclonedx -o aibom.json
 aimanifest scan path/to/project --fail-on high              # exit code 1 in CI
+aimanifest scan path/to/project --min-confidence high           # leave out names that are only mentioned
 aimanifest scan path/to/project --strict                    # exit code 1 if a file could not be read
 ```
 
 Example (from a five-line sample project):
 
 ```
-MODEL                                   PROVIDER  LISTED    FOUND IN
-gpt-4                                   openai    official  app/chat.py:7
-gpt-4o-mini                             openai    official  app/chat.py:6
-sentence-transformers/all-MiniLM-L6-v2  hf-style  -         app/chat.py:8
-someorg/custom-model                    hf-style  -         app/chat.py:9
+MODEL                                   PROVIDER  LISTED    CONFIDENCE  USE   FOUND IN
+gpt-4                                   openai    official  high        used  app/chat.py:7
+gpt-4o-mini                             openai    official  high        used  app/chat.py:6
+sentence-transformers/all-MiniLM-L6-v2  hf-style  -         high        used  app/chat.py:8
+someorg/custom-model                    hf-style  -         high        used  app/chat.py:9
 
 RISKS
   HIGH  remote-code (1): trust_remote_code runs code from the model's repository on your machine.
@@ -68,6 +69,8 @@ Test files are skipped unless you pass `--include-tests`. The scanned code is pa
 
 There is no AI in the scanner. Names are found by rules that look at where a string appears (a model setting, a loader call, a download) and what it looks like (`gpt-…`, `claude-…`, `organisation/name`).
 
+A name that is clearly a hosted model (it follows a provider's own naming, such as `gpt-4.1`, `claude-opus-4-5`, `openai/gpt-4o` or `openai:gpt-4.1`) is listed wherever it appears in code strings, outside comments and docstrings. If the place does not show a call (a table of prices, a list of supported models, a router), it is only a mention and raises no retirement warning. Names that need more evidence (`organisation/name`, bare names) are listed only where the code clearly means a model: a model setting, a parameter default, a loader or a table. An unfamiliar name in a model setting must carry a signal, a `name:tag` (`mistral-nemo:latest`) or a digit with a separator (`llama3.1`, `all-MiniLM-L6-v2`); a plain word or a hyphenated word without a digit (`openhermes`, `arctic-embed`) could be a label and is missed. Tokenizer encodings such as `o200k_base`, family stems such as `gemini-3`, file names and run labels are never models.
+
 A saved list of known model names helps with names that follow no pattern. The report shows where each name is listed:
 
 | `LISTED` | Meaning |
@@ -77,6 +80,23 @@ A saved list of known model names helps with names that follow no pattern. The r
 | `-` | On neither list. This does not mean the name is wrong |
 
 A list entry counts only where the code already suggests a model. The list is saved in the package, so nothing is sent anywhere. Sources and licenses are in [THIRD_PARTY.md](https://github.com/jagan-raj-r/aimanifest/blob/main/THIRD_PARTY.md).
+
+## Confidence
+
+Every model has a **use** and a **confidence**, so you can tell what the code does from what it merely names.
+
+| Use | Meaning |
+|---|---|
+| `used` | The code loads, calls or configures it: a model setting, a loader, a call. Retirement checks apply. |
+| `mention` | The name only appears: a table of prices, a list of supported models, a router, a prefix check. No retirement warning. |
+
+| Confidence | Meaning |
+|---|---|
+| `high` | Used, and the place or the name's shape says it is a model |
+| `medium` | Used but unfamiliar, or only mentioned and clearly a hosted or listed model |
+| `low` | Only mentioned, and neither a provider's own naming nor on a known-model list |
+
+`--min-confidence` leaves lower ones out of the list (the report says how many); risks are always kept. In CycloneDX they are `aimanifest:confidence` and `aimanifest:use`. On the 9 repositories used for development, 205 of 205 `high`-and-`used` names were in the answer keys, against 33 of 56 for `medium` mentions (most of the rest are names the keys call optional); treat `mention` entries as a list of names to look at, not as confirmed use.
 
 ## Risk checks
 
@@ -122,12 +142,15 @@ Measured on public repositories the tool had not seen, labelled by a separate AI
 | `huggingface/smolagents` | 17 | 82% | 100% |
 | `HKUDS/LightRAG` | 48 | 58% | 100% |
 | `mem0ai/mem0` | 42 | 83% | 100% |
+| `stanfordnlp/dspy` | 26 | 31% | 100% |
+| `assafelovic/gpt-researcher` | 60 | 83% | 94% |
+| `crewAIInc/crewAI-examples` | 10 | 80% | 100% |
 
 On the same repositories, cdxgen found 12–21% with 9–12% of its entries correct, and ai-bom found 2–29%.
 
 Read these figures with care:
 
-- **Recall varies a lot between repositories** (52% to 83% across the tests, including an earlier one). Expect to miss some models, most often unusual names and names chosen at run time.
+- **Recall varies a lot between repositories** (31% to 83% across the tests, including an earlier one). `dspy`, full of notebooks and a vendored library, is the lowest. After fixing what each test showed, those repositories score 88% to 100%, but they are no longer unseen, so those scores say nothing about new code. `crewAI-examples` has only 10 models, so one miss is 10 points. Expect to miss some models, most often unusual names and names chosen at run time.
 - The answer keys were made by an AI agent and **have not been checked by a person**.
 - The tool was improved after each test, so these are not figures for the current version; later repositories are the better guide.
 - In a check of 23 risk warnings on `mem0`, 18 were correct and 5 were wrong. The cause (names in a classification set) was fixed afterwards, and the fix has not been tested on a new repository.

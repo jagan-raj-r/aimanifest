@@ -7,19 +7,26 @@ Providers:
   hf-style                        organisation/name, or a name given to a model loader.
                                   Not confirmed against any registry.
 """
+import json
 import re
+from functools import cache
+from importlib import resources
+
+from ..core import known
 
 REPO_ID = re.compile(r"[A-Za-z0-9][\w.-]{0,95}/[A-Za-z0-9][\w.:-]{0,95}")
 # a name without an organisation, accepted only as the argument of a model loader
 BARE_ID = re.compile(r"[A-Za-z][\w.-]{2,95}")
 # variable, keyword, parameter, option or key names that hold a model
 MODEL_KEY = re.compile(
-    r"(?:^|_)(?:(?:model|models|llm|vision_tower|tokenizer)(?:_(?:id|ids|name|names|path|name_or_path|checkpoint))?"
+    r"(?:^|_)(?:(?:model|models|llm|lm|vision_tower|tokenizer)(?:_(?:id|ids|name|names|path|name_or_path|checkpoint))?"
     r"|repo_id|(?:default|pretrained)_checkpoint)$", re.IGNORECASE)
 # settings so clearly about one model that an unfamiliar name is still reported
 CLEAR_KEY = re.compile(r"(?:^|_)(?:model|model_id)$|^model_name$", re.IGNORECASE)
-# words joined by - or _, with a digit somewhere: all-MiniLM-L6-v2, eleven_multilingual_v2
-UNFAMILIAR = re.compile(r"(?=.*[0-9])[a-z][a-z0-9]*(?:[-_][a-z0-9.]+)*[-_][a-z0-9.]*[a-z0-9]", re.IGNORECASE)
+# one token with a model signal: a name:tag (mistral-nemo:latest) or a digit with a separator (all-MiniLM-L6-v2,
+# llama3.1). Words without either (default, studio-default, openhermes) are as likely to be labels, so no.
+UNFAMILIAR = re.compile(r"[a-z][a-z0-9]*(?:\.[a-z0-9]+)*(?:[-_:][a-z0-9]+(?:\.[a-z0-9]+)*)*",
+                        re.IGNORECASE)
 GGUF_PATH = re.compile(r"[\w.-]+/[\w.-]+/[\w.-]+\.gguf", re.IGNORECASE)
 # no real model name is this long; longer strings are not tried, which also keeps the patterns fast
 MAX_NAME = 200
@@ -61,6 +68,46 @@ _ROUTES = {"anthropic": "anthropic", "gemini": "google", "vertex_ai": "google", 
            "openrouter": "openrouter", "together_ai": "together"}
 
 
+@cache
+def _hygiene() -> tuple[frozenset, tuple]:
+    data = json.loads(resources.files(__package__).joinpath("non_models.json").read_text(encoding="utf-8"))
+    return frozenset(data["encodings"]), tuple(re.compile(p, re.IGNORECASE) for p in data["family_names"])
+
+
+def is_non_model(value: str) -> bool:
+    """A tokenizer encoding such as o200k_base: it looks like a model name but is not one."""
+    return value.strip().lower() in _hygiene()[0]
+
+
+def is_family(value: str) -> bool:
+    """A family stem such as gemini-3, which names no model."""
+    return any(p.fullmatch(value.strip()) for p in _hygiene()[1])
+
+
+# LangChain writes provider:model, e.g. openai:gpt-4.1
+COLON_PROVIDERS = {"openai", "anthropic", "google_genai", "google_vertexai", "azure_openai", "bedrock",
+                   "bedrock_converse", "groq", "mistralai", "cohere", "fireworks", "together", "xai", "deepseek",
+                   "perplexity", "nvidia", "ibm", "huggingface"}
+
+
+def strong(value: str) -> tuple[str, str] | None:
+    """(provider, model id) when a string is clearly a hosted model name wherever it appears.
+
+    Only a provider's own naming pattern, or a name the providers' official lists carry, counts; never an
+    organisation/name. A family stem, a file name, a tokenizer encoding or a name with an underscore (a run
+    or file label) does not.
+    """
+    value = value.strip()
+    if (len(value) > MAX_NAME or is_non_model(value) or is_family(value)
+            or value.lower().endswith(FILE_SUFFIXES)):
+        return None
+    result = classify(value) or (known.match(value) if known.level(value) == "official" else None)
+    if (result and result[0] not in ("hf-style", "api-catalog", "unknown")
+            and "-" in result[1] and "_" not in result[1] and not is_family(result[1])):
+        return result
+    return None
+
+
 def hosted_provider(value: str) -> str | None:
     if len(value) > MAX_NAME or value.lower().endswith(FILE_SUFFIXES):  # "gpt-4-prompt.txt" is a file
         return None
@@ -93,7 +140,7 @@ def is_model_key(name: str) -> bool:
 def unfamiliar(value: str) -> tuple[str, str] | None:
     """A name no pattern knows, used where the code clearly means a model."""
     value = value.strip()
-    if len(value) > MAX_NAME:
+    if len(value) > MAX_NAME or is_non_model(value):
         return None
     if value.startswith("models/"):  # the form Google's API uses
         rest = value.removeprefix("models/")
@@ -102,7 +149,9 @@ def unfamiliar(value: str) -> tuple[str, str] | None:
         return None
     if GGUF_PATH.fullmatch(value):  # LM Studio names a model by org/repo/file.gguf
         return "unknown", value
-    if (UNFAMILIAR.fullmatch(value) and not value.lower().startswith(PLACEHOLDERS)
+    tagged = re.fullmatch(r"[^:]+:(?:latest|[\w.-]*\d[\w.-]*)", value)  # name:tag, the way Ollama writes it
+    signal = tagged or (re.search(r"[-_.]", value) and re.search(r"[0-9]", value))
+    if (signal and UNFAMILIAR.fullmatch(value) and not value.lower().startswith(PLACEHOLDERS)
             and not value.lower().endswith(FILE_SUFFIXES)):
         return "unknown", value
     return None
@@ -116,10 +165,17 @@ def classify(value: str, loader: bool = False) -> tuple[str, str] | None:
     value = value.strip()
     if len(value) > MAX_NAME:
         return None
+    if is_non_model(value):
+        return None
     plain = value.removeprefix("models/") if value.startswith("models/gemini") else value
     provider = hosted_provider(plain)
     if provider:
         return provider, plain
+    head, colon, tail = value.partition(":")
+    if colon and head.lower() in COLON_PROVIDERS and tail and tail != value:
+        inner = classify(tail)  # openai:gpt-4.1 names gpt-4.1, not fileid1 or other text
+        if inner and inner[0] != "unknown":
+            return inner
     prefix, slash, rest = value.partition("/")
     if slash and rest and "/" not in rest:
         if prefix in _ROUTES and re.fullmatch(r"[\w.:-]*\w", rest):
