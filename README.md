@@ -20,7 +20,7 @@ or run it without installing:
 uvx aimanifest scan .
 ```
 
-## Use
+## Usage
 
 ```
 aimanifest scan path/to/project
