@@ -32,7 +32,7 @@ def scan_yaml(source: str):
 
 
 ASSIGNMENT = re.compile(r"""(?<![\w$-])([A-Za-z_]\w*)=(["']?)([A-Za-z0-9][\w./:-]*)\2(?=\s|;|$)""")
-OPTION = re.compile(r"""(--[\w-]+)(?:\s+|=)["']?([A-Za-z0-9][\w./:-]*)["']?(?=\s|;|$)""")
+OPTION = re.compile(r"""(?<![\w-])(--[\w-]+)(?:\s+|=)["']?([A-Za-z0-9][\w./:-]*)["']?(?=\s|;|$)""")
 HF_DOWNLOAD = re.compile(r"""\b(?:huggingface-cli|hf)\s+download\s+["']?([\w.-]+/[\w.-]+)""")
 DOWNLOAD = re.compile(r"\b(?:wget|curl)\b")
 URL = re.compile(r"""https?://[^\s"'<>|;)]+""")

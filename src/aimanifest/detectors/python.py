@@ -5,6 +5,7 @@ Precision first: a string is reported only when the surrounding code shows it is
 import ast
 import json
 import re
+import sys
 import warnings
 from dataclasses import dataclass
 
@@ -108,10 +109,10 @@ def _is_fixed(node) -> bool:
     return False
 
 
-def _membership_names(body) -> set:
-    """Names tested with `x in name` or `x not in name` somewhere in a scope."""
+def _membership_names(nodes) -> set:
+    """Names tested with `x in name` or `x not in name` somewhere in a scope (given its nodes)."""
     found = set()
-    for node in _walk_scope(body):
+    for node in nodes:
         if isinstance(node, ast.Compare):
             for op, right in zip(node.ops, node.comparators):
                 if isinstance(op, (ast.In, ast.NotIn)) and isinstance(right, ast.Name):
@@ -149,9 +150,11 @@ def _walk_scope(nodes):
             pending.extend(ast.iter_child_nodes(node))
 
 
-def _bindings(body, arguments=None):
-    """Map each variable assigned in a scope to its _Binding."""
+def _bindings(body, arguments=None, nodes=None):
+    """Map each variable assigned in a scope to its _Binding. `nodes` is the scope's nodes, when already walked."""
     found = {}
+    if nodes is None:
+        nodes = list(_walk_scope(body))
 
     def bind(name, value):
         found.setdefault(name, _Binding()).add(value)
@@ -166,7 +169,7 @@ def _bindings(body, arguments=None):
             if default is not None:
                 bind(arg.arg, default)
     explicit = set()  # ids of Name nodes already handled
-    for node in _walk_scope(body):
+    for node in nodes:
         if isinstance(node, ast.Assign):
             for target in node.targets:
                 if isinstance(target, ast.Name):
@@ -176,18 +179,19 @@ def _bindings(body, arguments=None):
             explicit.add(id(node.target))
             if node.value is not None:
                 bind(node.target.id, node.value)
-    for node in _walk_scope(body):
+    for node in nodes:
         # loops, unpacking, += and the like
         if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store) and id(node) not in explicit:
             bind(node.id, None)
     return found
 
 
-def _attribute_bindings(cls: ast.ClassDef):
-    """What `self.x` can hold: class fields plus assignments to self.x in the class's methods."""
+def _attribute_bindings(cls: ast.ClassDef, nodes_of):
+    """What `self.x` can hold: class fields plus assignments to self.x in the class's methods.
+    `nodes_of(function)` returns a function's nodes, walked once and shared with the visit of that function."""
     found = _bindings(cls.body)
     for method in (n for n in cls.body if isinstance(n, _FUNCTIONS)):
-        for node in _walk_scope(method.body):
+        for node in nodes_of(method):
             if not isinstance(node, (ast.Assign, ast.AnnAssign)) or node.value is None:
                 continue
             targets = node.targets if isinstance(node, ast.Assign) else [node.target]
@@ -203,6 +207,7 @@ class Modules:
 
     def __init__(self):
         self.constants = {}  # module parts -> (file, {name: _Binding})
+        self._by_last = {}   # last part of a module path -> its keys in `constants`
         self.aliases = set()  # names the project gives to groups of models in a LiteLLM router
 
     def add(self, relative: str, tree: ast.Module):
@@ -211,6 +216,8 @@ class Modules:
             parts = parts[:-1]
         fixed = {name: b for name, b in _bindings(tree.body).items() if b.values and not b.runtime}
         if parts and fixed:
+            if parts not in self.constants:
+                self._by_last.setdefault(parts[-1], []).append(parts)
             self.constants[parts] = (relative, fixed)
 
     def find(self, current: str, module: str, level: int):
@@ -225,14 +232,14 @@ class Modules:
             return None
         if here + wanted in self.constants:  # a sibling module
             return self.constants[here + wanted]
-        matches = [v for k, v in self.constants.items() if k[-len(wanted):] == wanted]
+        matches = [self.constants[k] for k in self._by_last.get(wanted[-1], ()) if k[-len(wanted):] == wanted]
         return matches[0] if len(matches) == 1 else None
 
 
 class _Visitor(ast.NodeVisitor):
-    def __init__(self, modules, relative, no_revision=None, carry=None):
+    def __init__(self, modules, relative, no_revision=None, carry=None, imported=None):
         self.modules = modules
-        self.carry = carry or {}  # variables set in earlier notebook cells
+        self.carry = {} if carry is None else carry  # variables set in earlier notebook cells
         self.no_revision = set() if no_revision is None else no_revision  # names imported from such libraries
         self.relative = relative
         self.found = {}          # (line, provider, id) -> Hit
@@ -244,7 +251,15 @@ class _Visitor(ast.NodeVisitor):
         self.example = 0         # depth inside an "example" entry of a dictionary
         self.scopes = []         # variable bindings, outermost first
         self.attributes = []     # self.x bindings of the enclosing classes
-        self.imported = {}       # local module alias -> (file, constants)
+        self.imported = {} if imported is None else imported  # local module alias -> (file, constants)
+        self._walked = {}        # id(function) -> its nodes, when a class has already walked them
+
+    def nodes_of(self, function):
+        """The nodes of a function's own scope, walked once however many readers need them."""
+        nodes = self._walked.get(id(function))
+        if nodes is None:
+            nodes = self._walked[id(function)] = list(_walk_scope(function.body))
+        return nodes
 
     def accept(self, value, line, rule, loader=False, defined=None, hosted_only=False, clear=False):
         result = classify(value, loader) or known.match(value) or (unfamiliar(value) if clear else None)
@@ -365,8 +380,9 @@ class _Visitor(ast.NodeVisitor):
                 self.accept(node.value, node.lineno, "python.string" + REFERENCE)
 
     def visit_Module(self, node):
-        self.scopes.append({**self.carry, **_bindings(node.body)})
-        self.membership.append(_membership_names(node.body))
+        nodes = list(_walk_scope(node.body))
+        self.scopes.append({**self.carry, **_bindings(node.body, nodes=nodes)})
+        self.membership.append(_membership_names(nodes))
         self.generic_visit(node)
         self.membership.pop()
         self.scopes.pop()
@@ -381,6 +397,8 @@ class _Visitor(ast.NodeVisitor):
             local = alias.asname or alias.name
             if source and alias.name in source[1]:
                 self.scopes[-1][local] = _from_file(source[1][alias.name], source[0])
+                if len(self.scopes) == 1:
+                    self.carry[local] = self.scopes[-1][local]  # a later notebook cell still sees it
             else:  # the imported name may itself be a module
                 dotted = f"{node.module}.{alias.name}" if node.module else alias.name
                 module = self.modules.find(self.relative, dotted, node.level)
@@ -399,7 +417,7 @@ class _Visitor(ast.NodeVisitor):
                 self.imported[alias.asname or alias.name] = module
 
     def visit_ClassDef(self, node):
-        self.attributes.append(_attribute_bindings(node))
+        self.attributes.append(_attribute_bindings(node, self.nodes_of))
         self.generic_visit(node)
         self.attributes.pop()
 
@@ -546,12 +564,13 @@ class _Visitor(ast.NodeVisitor):
         for arg, default in pairs:
             self.assigned(arg.arg, default, direct=True)  # a parameter named model is a model setting
         self.functions.append(node.name)
+        nodes = self._walked.pop(id(node), None) or list(_walk_scope(node.body))
         self.tokenizers.append(any(
             isinstance(n, (ast.Import, ast.ImportFrom))
             and "tiktoken" in [(getattr(n, "module", None) or "").split(".")[0]] + [a.name.split(".")[0] for a in n.names]
-            for n in _walk_scope(node.body)))
-        self.scopes.append(_bindings(node.body, node.args))
-        self.membership.append(_membership_names(node.body))
+            for n in nodes))
+        self.scopes.append(_bindings(node.body, node.args, nodes))
+        self.membership.append(_membership_names(nodes))
         self.generic_visit(node)
         self.membership.pop()
         self.scopes.pop()
@@ -622,10 +641,18 @@ def parse(source: str) -> ast.Module:
         return ast.parse(source)
 
 
-def scan_tree(tree, modules=None, relative="", no_revision=None, carry=None):
+DEEPEST = 10_000  # the recursion limit while one tree is visited; a long `"a" + "a" + ...` is a deep tree
+
+
+def scan_tree(tree, modules=None, relative="", no_revision=None, carry=None, imported=None):
     """Return ([Hit], [unresolved lines], [(line, rule, severity, model, runtime)])."""
-    visitor = _Visitor(modules, relative, no_revision, carry)
-    visitor.visit(tree)
+    visitor = _Visitor(modules, relative, no_revision, carry, imported)
+    limit = sys.getrecursionlimit()
+    sys.setrecursionlimit(max(limit, DEEPEST))
+    try:
+        visitor.visit(tree)
+    finally:
+        sys.setrecursionlimit(limit)
     hits = sorted(visitor.found.values(), key=lambda h: (h.line, h.id))
     issues = sorted(visitor.issues, key=lambda i: (i[0], i[1], i[3] or ""))
     return hits, sorted(visitor.unresolved), issues
@@ -635,7 +662,8 @@ def scan_notebook(source: str, modules=None, relative=""):
     """Return ([(cell, Hit)], [(cell, line)], failed cell count, [(cell, issue)])."""
     found, unresolved, failed, issues = [], [], 0, []
     no_revision = set()  # imports carry over from one cell to the next
-    carry = {}           # and so do variables
+    carry = {}           # and so do variables, and names imported from the project's own files
+    imported = {}        # and project modules imported under a name
 
     def shell_flags(cell, lines):
         issues.extend((cell, (line, "remote-code", "high", None, False))
@@ -673,7 +701,7 @@ def scan_notebook(source: str, modules=None, relative=""):
                       for line, provider, model_id, rule in scan_shell("\n".join(shell), relative)]
         try:
             tree = parse(strip_magics(code))
-            hits, runtime, risks = scan_tree(tree, modules, relative, no_revision, carry)
+            hits, runtime, risks = scan_tree(tree, modules, relative, no_revision, carry, imported)
         except (SyntaxError, ValueError, RecursionError, MemoryError):
             failed += 1
             continue

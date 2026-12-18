@@ -12,7 +12,7 @@ SKIP_DIRS = {".git", ".hg", ".svn", ".github", "node_modules", "__pycache__", ".
 UNLISTED_DIRS = {".git", ".hg", ".svn", "__pycache__"}
 TEST_DIRS = {"test", "tests"}
 MAX_BYTES = 5 * 1024 * 1024
-# a Python file is turned into a tree that takes about 200 times its size, and files this large are
+# a Python file is turned into a tree that takes about 20 times its size, and files this large are
 # nearly always generated data
 MAX_PYTHON_BYTES = 2 * 1024 * 1024
 

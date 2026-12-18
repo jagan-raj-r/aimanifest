@@ -50,7 +50,7 @@ def scan(root: Path, include_tests: bool = False, today: datetime.date | None = 
     sources, parsed, trees, kept = [], set(), {}, 0
     findings = []
     modules = python.Modules()
-    count = 0
+    unread = set()  # names of files that could not be read
 
     def add(provider, model_id, evidence):
         key = (provider, model_id.lower())
@@ -69,6 +69,7 @@ def scan(root: Path, include_tests: bool = False, today: datetime.date | None = 
         else:
             reason = f"internal error ({type(error).__name__}); please report this"
         skipped.append(f"{name}: {reason}")
+        unread.add(name)
 
     def risk(name, issue, cell=None):
         line, rule, severity, model, runtime = issue
@@ -90,7 +91,6 @@ def scan(root: Path, include_tests: bool = False, today: datetime.date | None = 
             if path.suffix.lower() in PICKLE_SUFFIXES:
                 findings.append(Finding("pickle-weights", "medium", Evidence(name, 0, "pickle-weights")))
             continue
-        count += 1
         sources.append((path, name))
         if path.suffix.lower() == ".py":
             try:
@@ -149,5 +149,6 @@ def scan(root: Path, include_tests: bool = False, today: datetime.date | None = 
     today = today or datetime.date.today()
     findings += hosted.check(ordered, today)
     findings.sort(key=order)
+    count = sum(1 for _, name in sources if name not in unread)  # files that were read
     return ScanResult(ordered, weights, unresolved, skipped, count, findings,
                       hosted.list_note(ordered, today), ignored_folders=ignored)

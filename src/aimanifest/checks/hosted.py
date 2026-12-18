@@ -69,7 +69,9 @@ def _sites(evidence: list) -> list:
         # "file:line" for a Python file, "file cell N:line" for a variable set in an earlier notebook cell
         match = re.fullmatch(r"(.+?)(?: cell (\d+))?:(\d+)", e.defined or "")
         if match:
-            where = Evidence(match[1], int(match[3]), e.rule, int(match[2]) if match[2] else e.cell)
+            # a cell number belongs to the notebook that holds it, never to another file the name came from
+            cell = int(match[2]) if match[2] else (e.cell if match[1] == e.file else None)
+            where = Evidence(match[1], int(match[3]), e.rule, cell)
         sites.setdefault((where.file, where.cell, where.line), where)
     return list(sites.values())
 
