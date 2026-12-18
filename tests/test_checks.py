@@ -39,7 +39,7 @@ def f(rev, **options):
     AutoModel.from_pretrained("org/unknown", revision=rev)
     AutoModel.from_pretrained("org/spread", **options)
     AutoModel.from_pretrained(rev)
-client.chat(model="gpt-4o")
+client.chat(model="gpt-9")
 ''')
         self.assertEqual([(rule, line, model) for rule, _, _, line, model in self.findings()],
                          [("unpinned-model", 3, "org/loose"), ("unpinned-model", 4, "org/branch")])

@@ -41,6 +41,8 @@ sentence-transformers/all-MiniLM-L6-v2  hf-style  -         high        used  ap
 someorg/custom-model                    hf-style  -         high        used  app/chat.py:9
 
 RISKS
+  HIGH  deprecated-model (1): the provider has announced that this model is going away.
+      app/chat.py:6  gpt-4o-mini: shuts down Jan 14, 2027 (27 days left); use gpt-6-luna
   HIGH  remote-code (1): trust_remote_code runs code from the model's repository on your machine.
       app/chat.py:9  someorg/custom-model
   HIGH  retired-model (1): the provider has shut this model down, so requests to it fail.
