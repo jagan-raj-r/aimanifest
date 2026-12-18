@@ -1,3 +1,4 @@
+recursive-include docs *.md
 include CHANGELOG.md NOTICE RELEASING.md TESTING.md THIRD_PARTY.md
 recursive-include tools *.py
 recursive-include tests *.py
