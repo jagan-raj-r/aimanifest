@@ -12,6 +12,7 @@ import json
 import pathlib
 import re
 import sys
+from html.parser import HTMLParser
 from fetch_page import fetch_page
 
 SOURCES = {
@@ -88,8 +89,36 @@ def anthropic(text):
     return models
 
 
-def google(text):
-    models = {}
+class _HtmlTables(HTMLParser):
+    """Rows of every HTML table, each row a list of cell texts."""
+
+    def __init__(self):
+        super().__init__()
+        self.tables, self._row, self._cell = [], None, None
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "table":
+            self.tables.append([])
+        elif tag == "tr" and self.tables:
+            self._row = []
+        elif tag in ("td", "th") and self._row is not None:
+            self._cell = []
+
+    def handle_endtag(self, tag):
+        if tag in ("td", "th") and self._cell is not None and self._row is not None:
+            self._row.append(" ".join("".join(self._cell).split()))
+            self._cell = None
+        elif tag == "tr" and self._row is not None and self.tables:
+            self.tables[-1].append(self._row)
+            self._row = None
+
+    def handle_data(self, data):
+        if self._cell is not None:
+            self._cell.append(data)
+
+
+def google_tables(text):
+    """Tables of the page, whether written as `{% table %}` blocks (older layout) or as HTML tables."""
     for table in re.findall(r"\{% table %\}(.*?)\{% /table %\}", text, re.S):
         rows = []
         for block in re.split(r"^\s*---\s*$", table, flags=re.M):
@@ -100,6 +129,15 @@ def google(text):
                 elif cells and line.strip():
                     cells[-1] += " " + line.strip()
             rows.append(cells)
+        yield rows
+    parser = _HtmlTables()
+    parser.feed(text)
+    yield from parser.tables
+
+
+def google(text):
+    models = {}
+    for rows in google_tables(text):
         if not rows or not rows[0] or rows[0][0] != "Model":
             continue
         for cells in rows[1:]:
