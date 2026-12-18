@@ -57,9 +57,10 @@ def _run(argv) -> int:
         return 2
     try:
         result = scan(root, include_tests=args.include_tests)
+        # hide first, so a name the report leaves out is never sent to Hugging Face
+        result = confidence.at_least(result, args.min_confidence)
         if args.online:
             huggingface.enrich(result)
-        result = confidence.at_least(result, args.min_confidence)
         text = (cyclonedx.render(result) if args.format == "cyclonedx"
                 else terminal.render(result, args.verbose))
         if args.output:

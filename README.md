@@ -52,6 +52,22 @@ RISKS
 
 Exit codes: 0 success, 1 a risk at or above `--fail-on` was found (or, with `--strict`, a file or folder could not be read), 2 the tool could not do what was asked (bad path or file type, unwritable output, or an internal error), 130 interrupted. A crash never uses exit code 1, so a CI job can tell it from a finding. A file that cannot be read is skipped and listed in the report (and in CycloneDX output); one bad file never stops the scan. Because a skipped file can hide models and risks, `--strict` turns it into a failure.
 
+## What it does
+
+Most projects that use AI have no list of which models they depend on. The names are scattered through code, settings files and notebooks: `model="gpt-4o"` in one file, `from_pretrained("org/name")` in another, a model name in a YAML file. When a provider shuts a model down, or a model on Hugging Face changes or has a restrictive license, nobody knows which projects are affected.
+
+AI Manifest answers three questions about a folder of code:
+
+1. **Which AI models does it use, and where?** Each model is listed once, with every file and line where it appears.
+2. **Is any of it risky?** For example a model the provider has retired, a name with no fixed version, weights that can run code when loaded, or a missing license.
+3. **Can I hand this to other tools?** The result can be saved as a CycloneDX 1.6 SBOM, a standard format that security and compliance tools already read.
+
+## How it works
+
+It reads your files as text and, for Python, as a syntax tree. It never imports or runs your code, so scanning an untrusted project is safe. Rules decide whether a string is a model name. The rules look at what the string looks like (`gpt-4o`, `claude-opus-4-5`, `org/name`) and where it sits (a `model=` setting, a loader call, a download command). A name in a price table is reported as a mention, not as a model the code calls.
+
+After reading, it merges repeated names into one entry, rates how sure it is about each, and checks the entries against a saved list of known models and retirement dates. That list ships inside the package, so the scan sends nothing anywhere. The one optional network step is `--online`, which looks up a Hugging Face model's license and version. Weight files are only listed by name and size, and are never opened.
+
 ## What it reads
 
 | Source | What is reported |

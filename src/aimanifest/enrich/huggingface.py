@@ -202,8 +202,14 @@ def lookup(names: list[str], ask=fetch, path: Path | None = None, now: float | N
             answers[name] = info
             cache[name] = {"at": now, "info": info}
 
-    with ThreadPoolExecutor(WORKERS) as pool:
+    pool = ThreadPoolExecutor(WORKERS)
+    try:
         list(pool.map(one, waiting[:MAX_REQUESTS]))
+    except BaseException:  # Ctrl-C: do not let the queued requests run
+        stop.set()
+        raise
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
     _save_cache(path, cache)
     return answers, reason
 
