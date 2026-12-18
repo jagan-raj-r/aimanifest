@@ -12,7 +12,7 @@ A version uploaded to PyPI can never be replaced or reused, so check everything 
 
 ## Every release
 
-1. Refresh the data and review the difference:
+1. Refresh the data and review the difference (already done for 0.1.0, repeat for later releases):
    ```
    python tools/update_retirements.py
    python tools/update_models.py
@@ -33,13 +33,15 @@ A version uploaded to PyPI can never be replaced or reused, so check everything 
    /tmp/check/bin/aimanifest --version
    /tmp/check/bin/aimanifest scan <some project>
    ```
+   On Windows the commands are in `Scripts` instead of `bin`, for example `check\Scripts\aimanifest --version`.
 6. Upload to TestPyPI, then install from it:
    ```
    python -m twine upload --repository testpypi dist/*
    pip install --index-url https://test.pypi.org/simple/ aimanifest
    ```
 7. When that works, upload to PyPI: `python -m twine upload dist/*`.
-8. Tag the release in git (`git tag v<version> && git push origin v<version>`) and write release notes.
+8. Tag the release in git and write release notes: `git tag v<version>`, then the maintainer pushes it with
+   `git push origin v<version>`.
 9. Check `uvx aimanifest scan .` and `pipx install aimanifest` from a clean machine or container.
 
 ## Keep the data fresh
