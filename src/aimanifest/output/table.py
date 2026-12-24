@@ -13,6 +13,7 @@ BOX = dict(tl="┌", tm="┬", tr="┐", ml="├", mm="┼", mr="┤", bl="└",
 ASCII = dict(tl="+", tm="+", tr="+", ml="+", mm="+", mr="+", bl="+", bm="+", br="+", h="-", v="|")
 CODES = {"bold": "1", "dim": "2", "red": "31", "yellow": "33"}
 BOX_CHARACTERS = "".join(BOX.values())
+NOT_A_TERMINAL = 400  # columns for a pipe or a file: wide enough that nothing is shortened in practice
 
 
 def paint(text: str, style: str | None, color: bool) -> str:
@@ -127,11 +128,12 @@ def _ansi() -> bool:
 def screen(stream) -> tuple[int, bool, bool]:
     """(width, box lines, color) for a report written to this stream.
 
-    Anything that is not a terminal (a pipe, a file, a CI log) gets plain ASCII tables without color.
-    Color also follows the NO_COLOR convention.
+    Anything that is not a terminal (a pipe, a file, a CI log) gets plain ASCII tables without color, and is
+    not narrowed: a saved report keeps every folder name and model name on one line. Color also follows the
+    NO_COLOR convention.
     """
     if not (hasattr(stream, "isatty") and stream.isatty()):
-        return 120, False, False
+        return NOT_A_TERMINAL, False, False
     width = shutil.get_terminal_size((100, 24)).columns
     try:
         BOX_CHARACTERS.encode(getattr(stream, "encoding", None) or "ascii")

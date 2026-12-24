@@ -63,8 +63,8 @@ class TableTest(unittest.TestCase):
             def isatty(self):
                 return self.tty
 
-        self.assertEqual(table.screen(Stream(False)), (120, False, False))  # a pipe or a file
-        self.assertEqual(table.screen(None), (120, False, False))
+        self.assertEqual(table.screen(Stream(False)), (table.NOT_A_TERMINAL, False, False))  # a pipe or a file
+        self.assertEqual(table.screen(None), (table.NOT_A_TERMINAL, False, False))
         with mock.patch.dict(os.environ, {"TERM": "xterm"}, clear=False), mock.patch.object(table, "_ansi", return_value=True):
             os.environ.pop("NO_COLOR", None)
             self.assertEqual(table.screen(Stream(True))[1:], (True, True))
@@ -192,6 +192,17 @@ class CommandLineTest(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("aimanifest: cannot write", err)
         self.assertNotIn("Errno", err)
+
+    def test_a_saved_file_keeps_full_paths_and_whole_model_names(self):
+        deep = self.root / "examples" / "open_deep_research" / "scripts"
+        deep.mkdir(parents=True)
+        (deep / "visual_question_answering_helper.py").write_text(
+            'm = {"model": "anthropic.claude-3-sonnet-20240229-v1:0"}\n', encoding="utf-8")
+        target = self.root / "out.txt"
+        self.run_cli("-o", str(target))
+        text = target.read_text(encoding="utf-8")
+        self.assertIn("examples/open_deep_research/scripts/visual_question_answering_helper.py:1", text)
+        self.assertIn("anthropic.claude-3-sonnet-20240229-v1:0", text)
 
     def test_help_explains_the_columns_and_the_default_path(self):
         out = io.StringIO()
