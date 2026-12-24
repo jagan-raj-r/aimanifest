@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "aimanifest"
-version = "0.1.0"
+version = "0.1.1"
 description = "Know what AI is inside your code: lists the AI models a codebase uses, with provider, location, risks and licenses."
 readme = "README.md"
 requires-python = ">=3.11"

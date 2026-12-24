@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased (0.1.1)
+## 0.1.1 (preview)
 
+- Model and retirement data refreshed on 2026-12-24.
 - New report layout: a summary line with the risks counted by level, a models table and a risks table with
   box lines and color on a terminal, plain ASCII tables when piped or saved with `-o`. Columns are shortened or
   hidden in a narrow window and the report says so. `--plain` keeps the simple list; `-v` adds a key to the columns.
