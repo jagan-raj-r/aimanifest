@@ -7,10 +7,15 @@ from aimanifest.core import known
 from aimanifest.core.scanner import scan
 from aimanifest.output import cyclonedx, terminal
 
-LIST = {"checked": "2030-01-01",
-        "official": {"voyager-large": "voyage", "gpt-4o": "openai"},
-        "community": {"deep-thing": "deepseek", "@cf/meta/thing": "cloudflare", "vendor/embed-x": "unknown",
-                      "side-note": "unknown"}}
+LIST = {"schema_version": 1, "checked": {"names": "2030-01-01", "retirements": "2030-01-01"},
+        "sources": {"names": [], "retirements": {}}, "models": {
+            "voyager-large": {"provider": "voyage", "tier": "official"},
+            "gpt-4o": {"provider": "openai", "tier": "official"},
+            "deep-thing": {"provider": "deepseek", "tier": "community"},
+            "@cf/meta/thing": {"provider": "cloudflare", "tier": "community"},
+            "vendor/embed-x": {"provider": "unknown", "tier": "community"},
+            "side-note": {"provider": "unknown", "tier": "community"},
+            "old-thing": {"provider": "openai", "tier": "lifecycle", "status": "deprecated"}}}
 
 
 class KnownListTest(unittest.TestCase):
@@ -41,6 +46,11 @@ b = get_env_value("LLM_MODEL", "gpt-4o")
         self.assertEqual(self.found(result), {
             "@cf/meta/thing": ("cloudflare", "community"), "voyager-large": ("voyage", "official"),
             "deep-thing": ("deepseek", "community"), "gpt-4o": ("openai", "official")})
+
+    def test_a_name_only_on_a_deprecation_page_is_not_a_known_name(self):
+        self.assertIsNone(known.level("old-thing"))
+        self.assertIsNone(known.match("old-thing"))
+        self.assertEqual(known.match("gpt-4o"), ("openai", "gpt-4o"))
 
     def test_list_alone_does_not_make_a_model(self):
         result = self.scan('''
@@ -107,13 +117,13 @@ other = {"llm_model": "o1-mini"}
 
 class ShippedModelListTest(unittest.TestCase):
     def test_list_is_well_formed(self):
-        data = known.data()
-        self.assertGreater(len(data["official"]), 100)
-        self.assertGreater(len(data["community"]), 3000)
+        models = known.data()["models"]
+        tiers = [record["tier"] for record in models.values()]
+        self.assertGreater(tiers.count("official"), 100)
+        self.assertGreater(tiers.count("community"), 3000)
         self.assertEqual(known.level("text-embedding-3-small"), "official")
         for word in ("auto", "default", "text", "base", "fast", "chat"):
             self.assertIsNone(known.level(word), word)
-        self.assertFalse(set(data["official"]) & set(data["community"]))
 
 
 if __name__ == "__main__":

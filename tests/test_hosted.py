@@ -5,17 +5,25 @@ import unittest
 from pathlib import Path
 
 from aimanifest.checks import hosted
+from aimanifest.core import known
 from aimanifest.core.scanner import scan
 from aimanifest.detectors.python import strip_magics
 from aimanifest.output import terminal
 
-LIST = {"checked": "2030-01-01", "providers": {"openai": {"models": {
-    "gpt-3-old": {"shutdown": "2029-06-01", "replacement": "gpt-3-older"},
-    "gpt-3-older": {"shutdown": "2029-01-01", "replacement": "gpt-9"},
-    "gpt-4-soon": {"shutdown": "2030-01-11"},
-    "gpt-5-later": {"shutdown": "2030-12-01"},
-    "gpt-6-moved": {"shutdown": None, "redirect": "gpt-9"},
-}}}}
+DEPRECATED = {"gpt-3-old": {"shutdown": "2029-06-01", "replacement": "gpt-3-older"},
+              "gpt-3-older": {"shutdown": "2029-01-01", "replacement": "gpt-9"},
+              "gpt-4-soon": {"shutdown": "2030-01-11"},
+              "gpt-5-later": {"shutdown": "2030-12-01"},
+              "gpt-6-moved": {"redirect": "gpt-9"}}
+
+
+def listed():
+    """The shipped list, with the models above added as deprecated; only OpenAI has retirement dates, as of 2030-01-01."""
+    real = known.data()
+    fields = {"provider": "openai", "tier": "lifecycle", "status": "deprecated"}
+    return {**real, "checked": {**real["checked"], "retirements": "2030-01-01"},
+            "sources": {**real["sources"], "retirements": {"openai": real["sources"]["retirements"]["openai"]}},
+            "models": {**real["models"], **{name: {**fields, **found} for name, found in DEPRECATED.items()}}}
 
 
 class HostedChecksTest(unittest.TestCase):
@@ -23,9 +31,10 @@ class HostedChecksTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
-        original = hosted.retirements
-        self.addCleanup(setattr, hosted, "retirements", original)
-        hosted.retirements = lambda: LIST
+        original = known.data
+        document = listed()
+        self.addCleanup(setattr, known, "data", original)
+        known.data = lambda: document
 
     def scan(self, source, today="2030-01-01"):
         (self.root / "a.py").write_text(source, encoding="utf-8")
@@ -75,13 +84,13 @@ class NotebookLinesTest(unittest.TestCase):
 
 class ShippedListTest(unittest.TestCase):
     def test_list_loads_and_is_well_formed(self):
-        data = hosted.retirements()
-        datetime.date.fromisoformat(data["checked"])
+        data = known.data()
+        datetime.date.fromisoformat(data["checked"]["retirements"])
         for provider in ("openai", "anthropic", "google"):
-            entries = data["providers"][provider]["models"]
+            entries = [r for r in data["models"].values() if r["provider"] == provider and r.get("status")]
             self.assertGreater(len(entries), 10)
-            for entry in entries.values():
-                if entry["shutdown"]:
+            for entry in entries:
+                if "shutdown" in entry:
                     datetime.date.fromisoformat(entry["shutdown"])
 
 

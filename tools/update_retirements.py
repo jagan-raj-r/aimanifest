@@ -1,11 +1,13 @@
-"""Rebuilds src/aimanifest/checks/retirements.json from the providers' official pages.
+"""Rebuilds the deprecation fields in src/aimanifest/data/models.json from the providers' official pages. The
+names of the same file are left as they are (see update_models.py).
 
 Usage: python tools/update_retirements.py            download the pages now
        python tools/update_retirements.py DIR DATE   read openai.md, anthropic.md, google.md and
                                                      google-changelog.md from DIR, saved on DATE
 
 Review the difference before committing. The script stops if a page yields far fewer models than
-expected, which usually means its layout changed.
+expected, which usually means its layout changed. A rebuild that drops more than 5% of the models writes
+nothing unless --allow-shrink is given.
 """
 import datetime
 import json
@@ -13,6 +15,7 @@ import pathlib
 import re
 import sys
 from html.parser import HTMLParser
+import modeldata
 from fetch_page import fetch_page
 
 SOURCES = {
@@ -23,7 +26,6 @@ SOURCES = {
     "google-changelog": "https://ai.google.dev/gemini-api/docs/changelog.md.txt",
 }
 MINIMUM = {"openai": 80, "anthropic": 15, "google": 40}
-OUTPUT = pathlib.Path(__file__).parent.parent / "src" / "aimanifest" / "checks" / "retirements.json"
 NAME = re.compile(r"`([a-z][a-z0-9.-]*[a-z0-9])`")
 DATE = re.compile(r"\b([A-Z][a-z]{2,8})\.? (\d{1,2}), (\d{4})\b")
 ROUTED = re.compile(r"rout(?:e|es|ing)\b[^`]*?\bto\s+`([^`]+)`")
@@ -196,9 +198,12 @@ def main():
             sources.append(SOURCES["google-changelog"])
         providers[name] = {"sources": sources, "models": dict(sorted(models.items()))}
         print(f"{name}: {len(models)} models")
-    OUTPUT.write_text(json.dumps({"checked": checked, "providers": providers}, indent=1) + "\n",
-                      encoding="utf-8", newline="\n")
-    print(f"Wrote {OUTPUT}")
+    previous = modeldata.load()
+    document = modeldata.combine(modeldata.names_of(previous),
+                                 {name: found["models"] for name, found in providers.items()},
+                                 {**previous["sources"], "retirements": {n: f["sources"] for n, f in providers.items()}},
+                                 {**previous["checked"], "retirements": checked})
+    modeldata.save(document, previous, allow_shrink="--allow-shrink" in sys.argv)
 
 
 if __name__ == "__main__":

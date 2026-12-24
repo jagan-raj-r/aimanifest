@@ -14,7 +14,7 @@ class ReleaseTest(unittest.TestCase):
 
     def test_data_files_are_listed_for_the_package(self):
         text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-        for name in ("retirements.json", "known_models.json"):
+        for name in ("models.json", "models.schema.json"):
             self.assertIn(name, text)
             self.assertTrue(list((ROOT / "src").rglob(name)), name)
 

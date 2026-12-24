@@ -1,14 +1,13 @@
 """Checks for hosted models: retired, deprecated, redirected and floating names.
 
-retirements.json is built from the providers' official pages by tools/update_retirements.py. The dates
-apply to the provider's own API. Cloud platforms that resell these models can use other dates.
+The retirement fields of data/models.json are built from the providers' official pages by
+tools/update_retirements.py. The dates apply to the provider's own API. Cloud platforms that resell these models
+can use other dates.
 """
 import datetime
-import json
 import re
-from functools import cache
-from importlib import resources
 
+from ..core import known
 from ..core.model import Component, Evidence, Finding
 
 SOON_DAYS = 30
@@ -16,11 +15,6 @@ STALE_DAYS = 90
 FLOATING = ("-latest", ":latest")
 # not a hosted API: a local runtime has no provider-side "latest" and no provider retirement dates
 NOT_HOSTED = {"hf-style", "unknown", "download", "ollama"}
-
-
-@cache
-def retirements() -> dict:
-    return json.loads(resources.files(__package__).joinpath("retirements.json").read_text(encoding="utf-8"))
 
 
 def _day(value: str) -> str:
@@ -77,13 +71,12 @@ def _sites(evidence: list) -> list:
 
 
 def check(components: list[Component], today: datetime.date) -> list[Finding]:
-    providers = retirements()["providers"]
+    models = known.data()["models"]
     findings = []
     for component in components:
         found = []
-        models = providers.get(component.provider, {}).get("models", {})
         entry = models.get(component.id.lower())
-        if entry:
+        if entry and entry.get("status") and entry["provider"] == component.provider:
             found.append(_status(entry, models, today))
         if component.provider not in NOT_HOSTED and component.id.lower().endswith(FLOATING):
             found.append(("floating-model", "medium", None))
@@ -96,10 +89,11 @@ def check(components: list[Component], today: datetime.date) -> list[Finding]:
 
 def list_note(components: list[Component], today: datetime.date) -> str | None:
     """Say how old the retirement list is, when the scan found models it covers."""
-    data = retirements()
-    if not any(c.provider in data["providers"] for c in components):
+    data = known.data()
+    if not any(c.provider in data["sources"]["retirements"] for c in components):
         return None
-    note = f"Retirement dates cover the OpenAI, Anthropic and Google (Gemini API) lists as of {_day(data['checked'])}."
-    if (today - datetime.date.fromisoformat(data["checked"])).days > STALE_DAYS:
+    checked = data["checked"]["retirements"]
+    note = f"Retirement dates cover the OpenAI, Anthropic and Google (Gemini API) lists as of {_day(checked)}."
+    if (today - datetime.date.fromisoformat(checked)).days > STALE_DAYS:
         note += " That is over 90 days old: update aimanifest."
     return note + "\nA model without a warning is not confirmed to be available: older ones can be missing from those pages."

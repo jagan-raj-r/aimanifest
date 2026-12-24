@@ -45,6 +45,5 @@ aimanifest = "aimanifest.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-"aimanifest.checks" = ["retirements.json"]
-"aimanifest.core" = ["known_models.json"]
+"aimanifest.data" = ["models.json", "models.schema.json"]
 "aimanifest.detectors" = ["non_models.json"]
