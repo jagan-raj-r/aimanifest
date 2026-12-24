@@ -80,7 +80,7 @@ AI Manifest answers three questions about a folder of code:
 
 ## How it works
 
-It reads your files as text and, for Python, as a syntax tree. It never imports or runs your code, so scanning an untrusted project is safe. Rules decide whether a string is a model name, by what it looks like (`gpt-4o`, `claude-opus-4-5`, `org/name`) and where it sits (a `model=` setting, a loader call, a download command). A name in a price table is reported as a mention, not as a model the code calls.
+It reads your files as text and, for Python, as a syntax tree. It never imports or runs your code, so scanning an untrusted project is safe. Rules decide whether a string is a model name, by what it looks like (`gpt-4o`, `claude-opus-4-5`, `org/name`) and where it sits (a `model=` setting, a loader call, a download command). A name in a price table is shown as `referenced`, not as a model the code calls.
 
 It then merges repeated names into one entry, rates how sure it is about each, and checks them against a saved list of known models and retirement dates. The list ships inside the package, so the scan sends nothing anywhere. The one optional network step is `--online`, which looks up a Hugging Face model's license and version.
 

@@ -124,8 +124,9 @@ class ReportTest(unittest.TestCase):
         coloured = terminal.render(result, color=True)
         self.assertIn("\x1b[31;1mHIGH", coloured)
         self.assertIn("\x1b[33mMEDIUM", coloured)
-        if any(c.use == "mention" for c in result.components):
-            self.assertIn("\x1b[2m", coloured)
+        self.assertTrue(any(c.use == "mention" for c in result.components))
+        self.assertIn("\x1b[2m", coloured)
+        self.assertIn("referenced", coloured)
 
     def test_a_narrow_window_hides_columns_and_says_so(self):
         wide = terminal.render(self.result, width=140)

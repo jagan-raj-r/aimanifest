@@ -20,7 +20,7 @@ KEY = """columns in the report:
   Listed       official = named in the provider's own SDK or docs; community = named by models.dev or LiteLLM
   Confidence   high = used in a model setting, loader or call; medium = used but unfamiliar, or only
                mentioned and clearly a model; low = only mentioned and not clearly a model
-  Use          used = the code loads or calls it (retirement checks apply); mention = it only appears, for
+  Use          used = the code loads or calls it (retirement checks apply); referenced = it only appears, for
                example in a table or a list of supported models
 """
 

@@ -44,7 +44,7 @@ Every model has a **use** and a **confidence**, so you can tell what the code do
 | Use | Meaning |
 |---|---|
 | `used` | The code loads, calls or configures it: a model setting, a loader, a call. Retirement checks apply. |
-| `mention` | The name only appears: a table of prices, a list of supported models, a router, a prefix check. No retirement warning. |
+| `mention` (shown as `referenced` on screen) | The name only appears: a table of prices, a list of supported models, a router, a prefix check. No retirement warning. |
 
 | Confidence | Meaning |
 |---|---|

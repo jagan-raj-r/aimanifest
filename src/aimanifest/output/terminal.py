@@ -7,6 +7,7 @@ from . import table
 
 MAX_RISK_ROWS = 30
 SHOWN_AS = {"hf-style": "huggingface"}  # the stored value stays as it is in CycloneDX; the screen says it plainly
+USE_SHOWN_AS = {"mention": "referenced"}  # likewise: CycloneDX keeps "mention"
 
 
 def clean(text: str) -> str:
@@ -16,6 +17,10 @@ def clean(text: str) -> str:
 
 def _provider(component: Component) -> str:
     return SHOWN_AS.get(component.provider, component.provider)
+
+
+def _use(component: Component) -> str:
+    return USE_SHOWN_AS.get(component.use, component.use)
 
 
 def _count(number: int, word: str) -> str:
@@ -98,7 +103,7 @@ def _models(result: ScanResult, verbose: bool) -> list[str]:
     rows = []
     for c in result.components:
         extra = [_license(c), ((c.info or {}).get("sha") or "-")[:7]] if online else []
-        rows.append([clean(c.id), _provider(c), c.listed or "-", c.confidence, c.use, *extra])
+        rows.append([clean(c.id), _provider(c), c.listed or "-", c.confidence, _use(c), *extra])
     titles = ["MODEL", "PROVIDER", "LISTED", "CONFIDENCE", "USE", *(["LICENSE", "VERSION"] if online else [])]
     widths = [max(len(row[i]) for row in [titles, *rows]) for i in range(len(titles))]
     widths[0] = min(56, widths[0])
@@ -110,7 +115,7 @@ def _models(result: ScanResult, verbose: bool) -> list[str]:
                f"LiteLLM (list of {known.data()['checked']['names']}).",
            "CONFIDENCE: high = used in a model setting, loader or call; medium = used but unfamiliar, or only "
            "mentioned and clearly a model; low = only mentioned and not clearly a model.",
-           "USE: used = the code loads or calls it (retirement checks apply); mention = it only appears, for "
+           "USE: used = the code loads or calls it (retirement checks apply); referenced = it only appears, for "
            "example in a table or a list of supported models.",
            "", line(titles, "FOUND IN")]
     for component, row in zip(result.components, rows):
@@ -221,7 +226,7 @@ def _model_table(result: ScanResult, verbose: bool, width: int, boxes: bool, col
         rows = []
         for c in result.components:
             cells = {"Model": clean(c.id), "Provider": _provider(c), "Listed": c.listed or "-",
-                     "Confidence": c.confidence, "Use": c.use, "License": _license(c),
+                     "Confidence": c.confidence, "Use": _use(c), "License": _license(c),
                      "Version": ((c.info or {}).get("sha") or "-")[:7],
                      "Found in": _found_in(c.evidence, verbose, short)}
             row = [cells[t] for t in columns]
@@ -277,7 +282,7 @@ def _key(result: ScanResult) -> list[str]:
            f"LiteLLM (list of {known.data()['checked']['names']}).",
            "  Confidence  high = used in a model setting, loader or call; medium = used but unfamiliar, or only "
            "mentioned and clearly a model; low = only mentioned and not clearly a model.",
-           "  Use         used = the code loads or calls it (retirement checks apply); mention = it only appears, "
+           "  Use         used = the code loads or calls it (retirement checks apply); referenced = it only appears, "
            "for example in a table or a list of supported models."]
     for rule in dict.fromkeys(f.rule for f in result.findings):
         out.append(f"  {rule}: {RULES[rule][0]}.")

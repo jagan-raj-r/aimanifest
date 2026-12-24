@@ -5,7 +5,7 @@
 - New report layout: a summary line with the risks counted by level, a models table and a risks table with
   box lines and color on a terminal, plain ASCII tables when piped or saved with `-o`. Columns are shortened or
   hidden in a narrow window and the report says so. `--plain` keeps the simple list; `-v` adds a key to the columns.
-- `huggingface` is shown instead of `hf-style` on screen (CycloneDX keeps the stored value).
+- `huggingface` is shown instead of `hf-style`, and `referenced` instead of `mention`, on screen (CycloneDX keeps the stored values).
 - One data file, `models.json`, with a schema, replaces the two earlier lists (no change in results).
 - A shell `huggingface-cli download org/name` or `hf download` without `--revision` is now an unpinned-model risk,
   in scripts and in notebook cells.
