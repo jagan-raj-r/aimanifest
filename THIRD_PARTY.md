@@ -1,6 +1,6 @@
 # Third party data
 
-`src/aimanifest/core/known_models.json` holds model names, built by `tools/update_models.py` from:
+`src/aimanifest/data/models.json` holds one record per model. The names are built by `tools/update_models.py` from:
 
 | Source | Level | License |
 |---|---|---|
@@ -11,8 +11,9 @@
 | [models.dev](https://github.com/sst/models.dev) | community | MIT, Copyright (c) 2025 models.dev |
 | [LiteLLM](https://github.com/BerriAI/litellm) | community | MIT, Copyright (c) 2023 Berri AI |
 
-`src/aimanifest/checks/retirements.json` holds retirement dates taken from the OpenAI, Anthropic and Google
-Gemini API deprecation pages; the addresses are recorded in the file.
+The same file holds retirement dates (built by `tools/update_retirements.py`) taken from the OpenAI, Anthropic and
+Google Gemini API deprecation pages. The addresses of every source are recorded in the file, and its layout is
+described by `src/aimanifest/data/models.schema.json`.
 
 ## MIT license (models.dev and LiteLLM)
 

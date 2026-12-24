@@ -68,7 +68,7 @@ def _models(result: ScanResult, verbose: bool) -> list[str]:
         return "  ".join(f"{cell:<{width}}" for cell, width in zip(cells, widths)) + f"  {last}"
 
     out = ["", f"LISTED: official = named in the provider's own SDK or docs; community = named by models.dev or "
-               f"LiteLLM (list of {known.data()['checked']}).",
+               f"LiteLLM (list of {known.data()['checked']['names']}).",
            "CONFIDENCE: high = used in a model setting, loader or call; medium = used but unfamiliar, or only "
            "mentioned and clearly a model; low = only mentioned and not clearly a model.",
            "USE: used = the code loads or calls it (retirement checks apply); mention = it only appears, for "

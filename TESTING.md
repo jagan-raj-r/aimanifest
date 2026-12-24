@@ -46,11 +46,12 @@ About 67 tests, around 3 seconds, no network. All use temporary folders and smal
 | `test_online.py` | The Hugging Face lookup with a fake server function: parsing, cache, rate limits, redirects, license warnings |
 | `test_known.py` | The known-model list, Compose defaults, names that are only mentioned |
 | `test_cyclonedx.py` | Output content, and validation against the official schema (skipped without the `dev` extra) |
+| `test_data.py` | `models.json` follows its rules and the JSON Schema; the validator finds each kind of damage; the updaters' merge and save steps |
 | `test_release.py` | Version matches the package metadata; data files are listed for packaging |
 
 Rules for new tests:
 
-- **No test may use the network.** Pass a fake `ask` function to the Hugging Face lookup, and a made-up list to `known.data` or `hosted.retirements` (the tests show how).
+- **No test may use the network.** Pass a fake `ask` function to the Hugging Face lookup, and a made-up list to `known.data` (the tests show how).
 - Test the **negative case** as well: a string that looks like a model but must not be reported.
 - When a bug is found, add a test that fails first.
 - Tests that depend on today's date pass `today=` explicitly.
@@ -167,11 +168,11 @@ python -m venv /tmp/clean && /tmp/clean/bin/pip install dist/aimanifest-<version
 cd /tmp && /tmp/clean/bin/aimanifest --version && /tmp/clean/bin/aimanifest scan <a small project>
 ```
 
-Check that the wheel contains the two data files and the license files, contains no tests, and installs no dependencies (`pip list` shows only `aimanifest`). Run this away from the source folder so the installed copy is the one tested. The full release steps are in `RELEASING.md`.
+Check that the wheel contains the data file (`models.json` and its schema) and the license files, contains no tests, and installs no dependencies (`pip list` shows only `aimanifest`). Run this away from the source folder so the installed copy is the one tested. The full release steps are in `RELEASING.md`.
 
 ## 8. Data lists
 
-`tools/update_retirements.py` and `tools/update_models.py` rebuild the saved lists. Both can run from saved pages, which makes a rebuild repeatable offline:
+`tools/update_retirements.py` and `tools/update_models.py` rebuild the saved list, `src/aimanifest/data/models.json` (one record per model; the first rebuilds the dates, the second the names, and each keeps the other's part). A rebuild is refused if the file would break `models.schema.json`'s rules or lose more than 5% of its models (`--allow-shrink` overrides that). Both can run from saved pages, which makes a rebuild repeatable offline:
 
 ```
 python tools/update_models.py <folder of saved pages> 2026-12-06

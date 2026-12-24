@@ -1,4 +1,5 @@
-"""Rebuilds src/aimanifest/core/known_models.json, the list of known model names.
+"""Rebuilds the names in src/aimanifest/data/models.json, the list of known model names. The deprecation
+fields of the same file are left as they are (see update_retirements.py).
 
 Usage: python tools/update_models.py              download the sources now
        python tools/update_models.py DIR DATE     read the files from DIR, saved on DATE (YYYY-MM-DD)
@@ -7,13 +8,15 @@ Two levels, and the official one wins:
   official   the provider's own SDK or documentation
   community  models.dev and LiteLLM, both MIT licensed and not confirmed by the providers
 
-Only names and the company that makes the model are kept. Review the difference before committing.
+Only names and the company that makes the model are kept. Review the difference before committing. A rebuild
+that drops more than 5% of the models writes nothing unless --allow-shrink is given.
 """
 import datetime
 import json
 import pathlib
 import re
 import sys
+import modeldata
 from fetch_page import fetch_page
 
 RAW = "https://raw.githubusercontent.com/"
@@ -46,7 +49,6 @@ MAKERS = {"openai": "openai", "anthropic": "anthropic", "google": "google", "gem
 NAME = re.compile(r"(?=.{5,120}$)@?[A-Za-z0-9][\w.@-]*(?:[-/:][\w.@-]+)+")
 NOT_MODELS = {"text-to-speech", "speech-to-text", "text-embedding", "computer-use", "deep-research",
               "text-moderation", "image-generation", "gemini-api", "open-source"}
-OUTPUT = pathlib.Path(__file__).parent.parent / "src" / "aimanifest" / "core" / "known_models.json"
 
 
 def usable(name: str) -> bool:
@@ -112,12 +114,14 @@ def main():
             pages[name] = fetch_page(url, 90)
     first = official(pages)
     second = {name: provider for name, provider in community(pages).items() if name not in first}
-    document = {"checked": checked, "sources": list(SOURCES.values()),
-                "official": dict(sorted(first.items())), "community": dict(sorted(second.items()))}
-    OUTPUT.write_text(json.dumps(document, separators=(",", ":")).replace('","', '",\n"') + "\n",
-                      encoding="utf-8", newline="\n")
     print(f"official: {len(first)} names, community: {len(second)} more")
-    print(f"Wrote {OUTPUT} ({OUTPUT.stat().st_size // 1024} KB)")
+    previous = modeldata.load()
+    names = {name: ("official", provider) for name, provider in first.items()}
+    names.update({name: ("community", provider) for name, provider in second.items()})
+    document = modeldata.combine(names, modeldata.lifecycle_of(previous),
+                                 {**previous["sources"], "names": list(SOURCES.values())},
+                                 {**previous["checked"], "names": checked})
+    modeldata.save(document, previous, allow_shrink="--allow-shrink" in sys.argv)
 
 
 if __name__ == "__main__":
