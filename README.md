@@ -29,28 +29,42 @@ aimanifest scan path/to/project --format cyclonedx -o aibom.json
 aimanifest scan path/to/project --fail-on high              # exit code 1 in CI
 aimanifest scan path/to/project --min-confidence high       # leave out names that are only mentioned
 aimanifest scan path/to/project --strict                    # exit code 1 if a file could not be read
+aimanifest scan path/to/project --plain                     # a simple list instead of tables
 ```
 
-Example (from a five-line sample project):
+Example (from a small sample project, in a window 120 characters wide):
 
 ```
-MODEL                                   PROVIDER  LISTED    CONFIDENCE  USE   FOUND IN
-gpt-4                                   openai    official  high        used  app/chat.py:7
-gpt-4o-mini                             openai    official  high        used  app/chat.py:6
-sentence-transformers/all-MiniLM-L6-v2  hf-style  -         high        used  app/chat.py:8
-someorg/custom-model                    hf-style  -         high        used  app/chat.py:9
+Scanned 1 file. Found 4 models, 0 weight files and 5 risks (3 high, 2 medium).
+
+MODELS
+┌────────────────────────────────────────┬─────────────┬──────────┬────────────┬──────┬───────────────┐
+│ Model                                  │ Provider    │ Listed   │ Confidence │ Use  │ Found in      │
+├────────────────────────────────────────┼─────────────┼──────────┼────────────┼──────┼───────────────┤
+│ gpt-4                                  │ openai      │ official │ high       │ used │ app/chat.py:7 │
+│ gpt-4o-mini                            │ openai      │ official │ high       │ used │ app/chat.py:6 │
+│ sentence-transformers/all-MiniLM-L6-v2 │ huggingface │ -        │ high       │ used │ app/chat.py:8 │
+│ someorg/custom-model                   │ huggingface │ -        │ high       │ used │ app/chat.py:9 │
+└────────────────────────────────────────┴─────────────┴──────────┴────────────┴──────┴───────────────┘
 
 RISKS
-  HIGH  deprecated-model (1): the provider has announced that this model is going away.
-      app/chat.py:6  gpt-4o-mini: shuts down Jan 14, 2027 (27 days left); use gpt-6-luna
-  HIGH  remote-code (1): trust_remote_code runs code from the model's repository on your machine.
-      app/chat.py:9  someorg/custom-model
-  HIGH  retired-model (1): the provider has shut this model down, so requests to it fail.
-      app/chat.py:7  gpt-4: shut down Oct 23, 2026; use gpt-5.6-sol
-  MEDIUM  unpinned-model (2): the model has no fixed version, so a later run can download different files.
-      app/chat.py:8  sentence-transformers/all-MiniLM-L6-v2
-      app/chat.py:9  someorg/custom-model
+┌──────────┬──────────────────┬────────────────────────────────────────┬───────────────────────────────┬───────────────┐
+│ Severity │ Rule             │ Model                                  │ What to do                    │ Found in      │
+├──────────┼──────────────────┼────────────────────────────────────────┼───────────────────────────────┼───────────────┤
+│ HIGH     │ deprecated-model │ gpt-4o-mini                            │ shuts down Jan 14, 2027 (27   │ app/chat.py:6 │
+│          │                  │                                        │ days left); use gpt-6-luna    │               │
+│ HIGH     │ remote-code      │ someorg/custom-model                   │ remove it if the model works  │ app/chat.py:9 │
+│          │                  │                                        │ without it; otherwise review  │               │
+│          │                  │                                        │ that code and pin             │               │
+│          │                  │                                        │ revision=<commit SHA>         │               │
+│ HIGH     │ retired-model    │ gpt-4                                  │ shut down Oct 23, 2026; use   │ app/chat.py:7 │
+│          │                  │                                        │ gpt-5.6-sol                   │               │
+│ MEDIUM   │ unpinned-model   │ sentence-transformers/all-MiniLM-L6-v2 │ pass revision=<full commit    │ app/chat.py:8 │
 ```
+
+On a terminal you get boxed, colored tables. Piped or saved with `-o`, they are plain ASCII without color (`NO_COLOR` also turns color off), and `--plain` gives a simple list. `-v` adds every location and explains the columns. In a narrow window, columns are shortened or hidden, and the report says so.
+
+In Windows PowerShell, save with `-o file` and not `>`: PowerShell 5 writes `>` files as UTF-16. `--online` keeps Hugging Face answers in a cache for 7 days (1 day for names not found; `AIMANIFEST_CACHE_DIR` moves it), and the report says how many names were sent.
 
 The exit code is 0 on success and 1 when a risk at or above `--fail-on` is found. A crash never uses 1, so a CI job can tell it from a finding. All codes are in [Safety](https://github.com/jagan-raj-r/aimanifest/blob/main/docs/SAFETY.md).
 

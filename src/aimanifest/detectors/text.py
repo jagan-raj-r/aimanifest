@@ -63,6 +63,29 @@ def remote_code_lines(source: str, kind: str) -> list[int]:
     return found
 
 
+def unpinned_downloads(source: str) -> list[tuple[int, str]]:
+    """[(line, model)] for `huggingface-cli download org/name` (or `hf download`) with no --revision.
+
+    The same rule as revision= in Python: without it the files can change between two runs. A command
+    continued with a trailing backslash is read as one line, reported at its first line.
+    """
+    found, lines, number = [], source.split("\n"), 0
+    while number < len(lines):
+        start, line = number + 1, lines[number].strip()
+        while line.endswith("\\") and number + 1 < len(lines):
+            number += 1
+            line = line[:-1] + " " + lines[number].strip()
+        number += 1
+        if line.startswith(("#", "echo ")):
+            continue
+        line = line.split(" #")[0]
+        download = HF_DOWNLOAD.search(line)
+        if download and not re.search(r"--repo-type[ =]+(?:dataset|space)", line) \
+                and not re.search(r"(?<![\w-])--revision(?![\w-])", line):
+            found.append((start, download[1]))
+    return found
+
+
 def _from_url(url: str, context: str) -> str | None:
     name = url.split("?")[0].rstrip("/").rsplit("/", 1)[-1]
     if "$" in name:

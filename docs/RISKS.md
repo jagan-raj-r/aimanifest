@@ -7,7 +7,7 @@ For a short overview, see the [README](../README.md).
 | Rule | Severity | What it flags |
 |---|---|---|
 | `remote-code` | high (medium when pinned to a commit) | `trust_remote_code` switched on in Python, notebooks, YAML or shell |
-| `unpinned-model` | medium | A Hugging Face loader call without `revision=<full commit SHA>` |
+| `unpinned-model` | medium | A Hugging Face loader call without `revision=<full commit SHA>`, or a shell `huggingface-cli download` / `hf download` without `--revision` |
 | `pickle-weights` | medium | Weight files in pickle-based formats |
 | `retired-model` | high | A hosted model the provider has shut down |
 | `deprecated-model` | medium (high within 30 days) | A hosted model with an announced retirement |

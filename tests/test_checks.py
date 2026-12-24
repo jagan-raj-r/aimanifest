@@ -78,9 +78,10 @@ settings = {"trust_remote_code": True}
 """)
         result = scan(self.root)
         self.assertEqual([(f.evidence.line, f.runtime) for f in result.findings], [(3, True), (4, False)])
-        shown = terminal.render(result)
+        shown = terminal.render(result, plain=True)
         self.assertIn("a.py:3  (model chosen at run time)", shown)
         self.assertIn("1 place(s) load a model whose name can be set at run time", shown)
+        self.assertIn("(run time)", terminal.render(result))  # the table says it in the Model column
 
     def test_pickle_weights_and_fail_on(self):
         write(self.root, "model.pt", "x")
@@ -90,7 +91,8 @@ settings = {"trust_remote_code": True}
             self.assertEqual(main(["scan", str(self.root)]), 0)
             self.assertEqual(main(["scan", str(self.root), "--fail-on", "high"]), 0)
             self.assertEqual(main(["scan", str(self.root), "--fail-on", "medium"]), 1)
-        self.assertIn("pickle-weights (1)", shown.getvalue())
+        self.assertIn("pickle-weights", shown.getvalue())
+        self.assertIn("RISKS", shown.getvalue())
 
 
 if __name__ == "__main__":

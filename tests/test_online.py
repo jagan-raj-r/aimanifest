@@ -69,15 +69,18 @@ d = "x"; model = "gpt-4o"
         result = scan(self.root)
         huggingface.enrich(result, ask=self.ask, path=self.cache, now=1000.0)
         self.assertEqual(sorted(self.asked), ["org/good", "org/missing", "org/offline"])
-        shown = terminal.render(result)
+        shown = terminal.render(result, plain=True)
         for expected in ("LICENSE", "mit", SHA[:7], "not found", "not checked", "org/good  <-  org/base",
-                         f"org/good: current version {SHA}", "1 of 3 hf-style name(s) found"):
+                         f"org/good: current version {SHA}", "1 of 3 huggingface name(s) found"):
             self.assertIn(expected, shown)
         good = next(c for c in json.loads(cyclonedx.render(result))["components"] if c["name"] == "good")
         self.assertEqual((good["version"], good["licenses"]), (SHA, [{"license": {"id": "MIT"}}]))
         # answers come from the cache; only the failed one is asked again
+        self.assertIn("Sent to huggingface.co: 3 name(s); answered from the local cache: 0", result.online_note)
         self.asked.clear()
-        huggingface.enrich(scan(self.root), ask=self.ask, path=self.cache, now=2000.0)
+        again = scan(self.root)
+        huggingface.enrich(again, ask=self.ask, path=self.cache, now=2000.0)
+        self.assertIn("Sent to huggingface.co: 1 name(s); answered from the local cache: 2", again.online_note)
         self.assertEqual(self.asked, ["org/offline"])
         self.asked.clear()
         huggingface.lookup(["org/good"], ask=self.ask, path=self.cache, now=1000.0 + 8 * 86400)
@@ -99,7 +102,7 @@ d = "x"; model = "gpt-4o"
         huggingface.enrich(result, ask=ask, path=self.cache)
         self.assertEqual([(f.rule, f.model) for f in result.findings],
                          [("no-license", "org/none"), ("noncommercial-license", "org/nc")])
-        self.assertIn("org/nc: cc-by-nc-sa-4.0", terminal.render(result))
+        self.assertIn("org/nc: cc-by-nc-sa-4.0", terminal.render(result, plain=True))
 
     def test_custom_license_is_not_taken_as_safe(self):
         (self.root / "a.py").write_text(f'AutoModel.from_pretrained("org/own", revision="{SHA}")', encoding="utf-8")
@@ -111,7 +114,7 @@ d = "x"; model = "gpt-4o"
         result = scan(self.root)
         huggingface.enrich(result, ask=ask, path=self.cache)
         self.assertEqual([f.rule for f in result.findings], ["custom-license"])
-        shown = terminal.render(result)
+        shown = terminal.render(result, plain=True)
         self.assertIn("a-very-long-license-name-of-the-authors-own-terms (custom)", shown)
         self.assertIn("terms: https://huggingface.co/org/own", shown)
 
@@ -133,7 +136,7 @@ d = "x"; model = "gpt-4o"
     def test_a_normal_scan_has_no_online_columns(self):
         (self.root / "a.py").write_text('m = AutoModel.from_pretrained("org/good")\n', encoding="utf-8")
         shown = terminal.render(scan(self.root))
-        self.assertNotIn("LICENSE", shown)
+        self.assertNotIn("License", shown)
         self.assertIn("Add --online", shown)
 
 

@@ -1,4 +1,5 @@
 """Safe file discovery. Nothing from the scanned project is imported or executed."""
+import codecs
 import os
 import stat
 from pathlib import Path
@@ -108,4 +109,10 @@ def read_text(path: Path) -> str:
     limit = MAX_PYTHON_BYTES if path.suffix.lower() == ".py" else MAX_BYTES
     if path.stat().st_size > limit:
         raise ValueError(f"file larger than {limit // (1024 * 1024)} MB")
-    return path.read_text(encoding="utf-8-sig", errors="replace")
+    data = path.read_bytes()
+    for mark, name in ((codecs.BOM_UTF32_LE, "UTF-32"), (codecs.BOM_UTF32_BE, "UTF-32"),
+                       (codecs.BOM_UTF16_LE, "UTF-16"), (codecs.BOM_UTF16_BE, "UTF-16")):
+        if data.startswith(mark):  # PowerShell's `>` writes UTF-16; the reader would see only noise
+            raise ValueError(f"unsupported encoding ({name}); save the file as UTF-8")
+    # the same newline handling as reading in text mode: \r\n and \r both become \n
+    return data.decode("utf-8-sig", errors="replace").replace("\r\n", "\n").replace("\r", "\n")

@@ -1,13 +1,40 @@
-"""Plain text report."""
+"""The report for people: boxed tables on a terminal, plain ASCII tables when piped, or the simple list (--plain)."""
 from pathlib import PurePosixPath
 from ..checks.rules import RULES
 from ..core import known
-from ..core.model import Component, Finding, ScanResult
+from ..core.model import Component, Evidence, Finding, ScanResult
+from . import table
+
+MAX_RISK_ROWS = 30
+SHOWN_AS = {"hf-style": "huggingface"}  # the stored value stays as it is in CycloneDX; the screen says it plainly
 
 
 def clean(text: str) -> str:
     """Strip control characters, so scanned content cannot drive the terminal."""
     return "".join(c if c.isprintable() else "?" for c in text)
+
+
+def _provider(component: Component) -> str:
+    return SHOWN_AS.get(component.provider, component.provider)
+
+
+def _count(number: int, word: str) -> str:
+    return f"{number} {word}{'' if number == 1 else 's'}"
+
+
+def _summary(result: ScanResult) -> str:
+    files = _count(result.files_scanned, "file")
+    if result.files_total > result.files_scanned:
+        files = f"{result.files_scanned} of {result.files_total} files"
+    risks = _count(len(result.findings), "risk")
+    levels = [f"{sum(1 for f in result.findings if f.severity == s)} {s}" for s in ("high", "medium")
+              if any(f.severity == s for f in result.findings)]
+    text = (f"Scanned {files}. Found {_count(len(result.components), 'model')}, "
+            f"{_count(len(result.weight_files), 'weight file')} and {risks}"
+            + (f" ({', '.join(levels)})" if levels else "") + ".")
+    if result.hidden:
+        text += f" ({result.hidden} more below --min-confidence not shown.)"
+    return text
 
 
 def _size(count: int) -> str:
@@ -54,12 +81,24 @@ def _license(component: Component) -> str:
     return f"{text} (gated)" if info.get("gated") else text
 
 
+def _built_from(result: ScanResult, verbose: bool) -> list[str]:
+    built = [(c.id, c.info["baseModels"]) for c in result.components if c.info and c.info.get("baseModels")]
+    if not built:
+        return []
+    shown = built if verbose else built[:10]
+    out = ["", "BUILT FROM (as declared by the model's author; the original's license may also apply)"]
+    out += [f"  {clean(model)}  <-  {clean(', '.join(bases))}" for model, bases in shown]
+    if len(built) > len(shown):
+        out.append(f"  ... and {len(built) - len(shown)} more (use -v)")
+    return out
+
+
 def _models(result: ScanResult, verbose: bool) -> list[str]:
     online = result.online_note is not None
     rows = []
     for c in result.components:
         extra = [_license(c), ((c.info or {}).get("sha") or "-")[:7]] if online else []
-        rows.append([clean(c.id), c.provider, c.listed or "-", c.confidence, c.use, *extra])
+        rows.append([clean(c.id), _provider(c), c.listed or "-", c.confidence, c.use, *extra])
     titles = ["MODEL", "PROVIDER", "LISTED", "CONFIDENCE", "USE", *(["LICENSE", "VERSION"] if online else [])]
     widths = [max(len(row[i]) for row in [titles, *rows]) for i in range(len(titles))]
     widths[0] = min(56, widths[0])
@@ -81,31 +120,14 @@ def _models(result: ScanResult, verbose: bool) -> list[str]:
         hidden = len(component.evidence) - len(shown)
         if hidden:
             out[-1] += f"  (+{hidden} more)"
-    built = [(c.id, c.info["baseModels"]) for c in result.components if c.info and c.info.get("baseModels")]
-    if built:
-        shown = built if verbose else built[:10]
-        out += ["", "BUILT FROM (as declared by the model's author; the original's license may also apply)"]
-        out += [f"  {clean(model)}  <-  {clean(', '.join(bases))}" for model, bases in shown]
-        if len(built) > len(shown):
-            out.append(f"  ... and {len(built) - len(shown)} more (use -v)")
-    return out
+    return out + _built_from(result, verbose)
 
 
-def render(result: ScanResult, verbose: bool = False) -> str:
-    out = [f"Scanned {result.files_scanned} files. Found {len(result.components)} model(s),"
-           f" {len(result.weight_files)} weight file(s) and {len(result.findings)} risk(s)."]
-    if result.hidden:
-        out[0] += f" ({result.hidden} more below --min-confidence not shown.)"
-    if result.components:
-        out += _models(result, verbose)
-    if result.weight_files:
-        shown = result.weight_files if verbose else result.weight_files[:10]
-        out += ["", "WEIGHT FILES (listed, not opened)"]
-        out += [f"  {clean(w.file)}  ({_size(w.size)})" for w in shown]
-        if len(result.weight_files) > len(shown):
-            out.append(f"  ... and {len(result.weight_files) - len(shown)} more (use -v)")
-    if result.findings:
-        out += _risks(result.findings, verbose)
+_OFFLINE_NOTE = ("'huggingface' names are not confirmed and licenses are not checked."
+                " Add --online to ask huggingface.co (it receives the model names).")
+
+
+def _notes(result: ScanResult, verbose: bool) -> list[str]:
     notes = []
     if result.unresolved:
         hint = "" if verbose else " Use -v to list them."
@@ -124,14 +146,169 @@ def render(result: ScanResult, verbose: bool = False) -> str:
     if result.ignored_folders:
         names = sorted({PurePosixPath(f).name for f in result.ignored_folders})
         notes.append(f"Folders skipped by name ({len(result.ignored_folders)}): {clean(', '.join(names))}.")
-    if notes:
-        out += [""] + notes
+    return [""] + notes if notes else []
+
+
+def _online_lines(result: ScanResult) -> list[str]:
+    if result.online_note:
+        return [result.online_note,
+                "Licenses are what each model's author declared on Hugging Face. This is not legal advice."]
+    return [_OFFLINE_NOTE]
+
+
+def _plain(result: ScanResult, verbose: bool) -> str:
+    out = [_summary(result)]
+    if result.components:
+        out += _models(result, verbose)
+    if result.weight_files:
+        shown = result.weight_files if verbose else result.weight_files[:10]
+        out += ["", "WEIGHT FILES (listed, not opened)"]
+        out += [f"  {clean(w.file)}  ({_size(w.size)})" for w in shown]
+        if len(result.weight_files) > len(shown):
+            out.append(f"  ... and {len(result.weight_files) - len(shown)} more (use -v)")
+    if result.findings:
+        out += _risks(result.findings, verbose)
+    out += _notes(result, verbose)
     if result.list_note:
         out += ["", result.list_note]
-    if result.online_note:
-        out += ["", result.online_note,
-                "Licenses are what each model's author declared on Hugging Face. This is not legal advice."]
-    else:
-        out += ["", "'hf-style' names are not confirmed and licenses are not checked."
-                    " Add --online to ask huggingface.co (it receives the model names)."]
+    out += ["", *_online_lines(result)]
+    return "\n".join(out)
+
+
+# ---- the table layout ----------------------------------------------------------------------------------------
+
+def _where(evidence: Evidence, short: bool) -> str:
+    if not short:
+        return clean(evidence.where())
+    name = PurePosixPath(evidence.file).name
+    return clean(f"{name}:{evidence.line}" if evidence.cell is None else f"{name} (cell {evidence.cell}, line {evidence.line})")
+
+
+def _found_in(places: list[Evidence], verbose: bool, short: bool) -> str:
+    seen = list(dict.fromkeys(_where(e, short) for e in places))
+    if verbose or len(seen) == 1:
+        return "\n".join(seen)
+    return f"{seen[0]} (+{len(seen) - 1} more)"
+
+
+def _fitted(titles: list[str], build, drops: list[str], width: int, boxes: bool, color: bool):
+    """Try the table whole, then with shorter paths, then without the least important columns.
+
+    build(title, short) gives the cell for one row; returns (lines, dropped titles) or (None, []).
+    """
+    # a model name is cut in two only when nothing else is left to give, and a column is hidden only after
+    # the paths are shortened; the least important columns go first
+    steps = [(False, ()), (True, ())] + [(True, tuple(drops[:n])) for n in range(1, len(drops) + 1)]
+    for name_floor, tight in ((36, False), (20, False), (20, True)):
+        for short, dropped in [s for s in steps if name_floor == 20 or "Confidence" not in s[1]]:
+            columns = [t for t in titles if t not in dropped]
+            floors = {"Model": name_floor, "Found in": (16 if tight else 24) if short else 30, "License": 16,
+                      "What to do": 16 if tight else 24}
+            lines = table.draw(columns, build(columns, short), width=width, boxes=boxes, color=color,
+                               floors=[floors.get(t) for t in columns],
+                               last=tuple(i for i, t in enumerate(columns) if t == "Model"))
+            if lines:
+                return lines, list(dropped)
+    return None, []
+
+
+def _model_table(result: ScanResult, verbose: bool, width: int, boxes: bool, color: bool):
+    online = result.online_note is not None
+    titles = ["Model", "Provider", "Listed", "Confidence", "Use", *(["License", "Version"] if online else []),
+              "Found in"]
+
+    def build(columns, short):
+        rows = []
+        for c in result.components:
+            cells = {"Model": clean(c.id), "Provider": _provider(c), "Listed": c.listed or "-",
+                     "Confidence": c.confidence, "Use": c.use, "License": _license(c),
+                     "Version": ((c.info or {}).get("sha") or "-")[:7],
+                     "Found in": _found_in(c.evidence, verbose, short)}
+            row = [cells[t] for t in columns]
+            if c.use == "mention":
+                row[0] = (row[0], "dim")
+            rows.append(row)
+        return rows
+
+    drops = ["Version", "Listed", "Provider", "Confidence"] if online else ["Listed", "Provider", "Confidence"]
+    lines, dropped = _fitted(titles, build, drops, width, boxes, color)
+    if lines is None:
+        return None
+    if dropped:
+        lines.append(f"  (narrow window: {', '.join(dropped)} not shown; widen it or use --plain)")
+    return lines
+
+
+def _risk_rows(findings: list[Finding]) -> list[list[Finding]]:
+    """Findings that differ only by place share a row. A finding with no model is a row per file."""
+    groups = {}
+    for f in findings:  # already ordered, most severe first
+        key = (f.severity, f.rule, f.model, f.note, f.evidence.file if f.model is None else None)
+        groups.setdefault(key, []).append(f)
+    return list(groups.values())
+
+
+def _risk_table(findings: list[Finding], verbose: bool, width: int, boxes: bool, color: bool):
+    groups = _risk_rows(findings)
+    shown = groups if verbose else groups[:MAX_RISK_ROWS]
+    titles = ["Severity", "Rule", "Model", "What to do", "Found in"]
+
+    def build(columns, short):
+        rows = []
+        for members in shown:
+            first = members[0]
+            cells = {"Severity": (first.severity.upper(), "red+bold" if first.severity == "high" else "yellow"),
+                     "Rule": first.rule,
+                     "Model": clean(first.model) if first.model else ("(run time)" if first.runtime else "-"),
+                     "What to do": clean(first.note) if first.note else RULES[first.rule][1],
+                     "Found in": _found_in([f.evidence for f in members], verbose, short)}
+            rows.append([cells[t] for t in columns])
+        return rows
+
+    lines, _ = _fitted(titles, build, [], width, boxes, color)
+    if lines is not None and len(shown) < len(groups):
+        lines.append(f"  ... and {len(groups) - len(shown)} more (use -v)")
+    return lines
+
+
+def _key(result: ScanResult) -> list[str]:
+    out = ["", "KEY",
+           "  Listed      official = named in the provider's own SDK or docs; community = named by models.dev or "
+           f"LiteLLM (list of {known.data()['checked']['names']}).",
+           "  Confidence  high = used in a model setting, loader or call; medium = used but unfamiliar, or only "
+           "mentioned and clearly a model; low = only mentioned and not clearly a model.",
+           "  Use         used = the code loads or calls it (retirement checks apply); mention = it only appears, "
+           "for example in a table or a list of supported models."]
+    for rule in dict.fromkeys(f.rule for f in result.findings):
+        out.append(f"  {rule}: {RULES[rule][0]}.")
+    return out
+
+
+def render(result: ScanResult, verbose: bool = False, *, plain: bool = False, width: int = 120,
+           boxes: bool = False, color: bool = False) -> str:
+    """The report. `plain` is the simple list layout; otherwise tables are drawn to fit `width`."""
+    if plain:
+        return _plain(result, verbose)
+    out = [table.paint(_summary(result), "bold", color)]
+    if result.components:
+        lines = _model_table(result, verbose, width, boxes, color)
+        out += ["", table.paint("MODELS", "bold", color)] + (lines if lines else _models(result, verbose)[1:])
+        out += _built_from(result, verbose)
+    if result.weight_files:
+        shown = result.weight_files if verbose else result.weight_files[:10]
+        out += ["", table.paint("WEIGHT FILES (listed, not opened)", "bold", color)]
+        out += [f"  {clean(w.file)}  ({_size(w.size)})" for w in shown]
+        if len(result.weight_files) > len(shown):
+            out.append(f"  ... and {len(result.weight_files) - len(shown)} more (use -v)")
+    if result.findings:
+        lines = _risk_table(result.findings, verbose, width, boxes, color)
+        out += ["", table.paint("RISKS", "bold", color)] + (lines if lines else _risks(result.findings, verbose)[2:])
+    out += _notes(result, verbose)
+    if verbose and (result.components or result.findings):
+        out += _key(result)
+    elif result.components or result.findings:
+        out += ["", "Use -v for every location and a key to the columns and rules."]
+    if result.list_note:
+        out += ["", result.list_note]
+    out += ["", *_online_lines(result)]
     return "\n".join(out)

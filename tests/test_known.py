@@ -67,7 +67,7 @@ y = settings.get("name", "side-note")
         self.assertEqual(self.found(result), {"deep-thing": ("deepseek", "community"),
                                               "org/mine": ("hf-style", None)})
         shown = terminal.render(result)
-        self.assertIn("LISTED", shown)
+        self.assertIn("Listed", shown)
         self.assertIn("community", shown)
         values = [p["value"] for c in json.loads(cyclonedx.render(result))["components"]
                   for p in c["properties"] if p["name"] == "aimanifest:listed"]

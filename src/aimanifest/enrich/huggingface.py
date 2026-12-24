@@ -170,11 +170,17 @@ def _save_cache(path: Path | None, cache: dict):
                 pass
 
 
-def lookup(names: list[str], ask=fetch, path: Path | None = None, now: float | None = None):
-    """Return ({name: info}, reason) where reason says why some names could not be checked."""
+def lookup(names: list[str], ask=fetch, path: Path | None = None, now: float | None = None,
+           report: dict | None = None):
+    """Return ({name: info}, reason) where reason says why some names could not be checked.
+
+    When `report` is given it is filled in with "sent" (names asked of huggingface.co) and "cached" (names
+    answered from the saved answers).
+    """
     path, now = path or cache_file(), time.time() if now is None else now
     cache = _load_cache(path, now)
     answers = {name: cache[name]["info"] for name in names if name in cache}
+    counts = {"sent": 0, "cached": len(answers)}
     waiting = [n for n in dict.fromkeys(names)
                if n not in answers and MODEL_ID.fullmatch(n) and ".." not in n]
     reason = "too many names for one run; run again in a few minutes" if len(waiting) > MAX_REQUESTS else None
@@ -184,6 +190,8 @@ def lookup(names: list[str], ask=fetch, path: Path | None = None, now: float | N
         nonlocal reason
         if stop.is_set():
             return
+        with lock:
+            counts["sent"] += 1
         try:
             info = ask(name)
         except Unavailable as error:
@@ -211,13 +219,16 @@ def lookup(names: list[str], ask=fetch, path: Path | None = None, now: float | N
     finally:
         pool.shutdown(wait=True, cancel_futures=True)
     _save_cache(path, cache)
+    if report is not None:
+        report.update(counts)
     return answers, reason
 
 
 def enrich(result: ScanResult, **options):
     """Add Hugging Face details to the scan result."""
     components = [c for c in result.components if c.provider == "hf-style"]
-    answers, reason = lookup([c.id for c in components], **options)
+    report = {}
+    answers, reason = lookup([c.id for c in components], report=report, **options)
     for component in components:
         component.info = answers.get(component.id, {"status": "unchecked"})
     versions = {c.id: c.info["sha"] for c in components if c.info.get("sha")}
@@ -227,9 +238,11 @@ def enrich(result: ScanResult, **options):
     result.findings = sorted(result.findings + licenses.check(components), key=order)
     count = {status: sum(c.info["status"] == status for c in components)
              for status in ("found", "not-found", "unchecked")}
-    note = f"Hugging Face: {count['found']} of {len(components)} hf-style name(s) found"
+    note = f"Hugging Face: {count['found']} of {len(components)} huggingface name(s) found"
     if count["not-found"]:
         note += f", {count['not-found']} not found or private"
     if count["unchecked"]:
         note += f", {count['unchecked']} not checked" + (f": {reason}" if reason else "")
+    note += (f". Sent to huggingface.co: {report['sent']} name(s); answered from the local cache: "
+             f"{report['cached']}")
     result.online_note = note + "."

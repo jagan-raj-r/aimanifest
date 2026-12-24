@@ -183,6 +183,9 @@ def classify(value: str, loader: bool = False) -> tuple[str, str] | None:
         # openai/gpt-oss-* and openai/whisper-large-* are open weights, not the hosted API
         if prefix == "openai" and hosted_provider(rest) == "openai" and not rest.startswith("gpt-oss"):
             return "openai", rest
+        # google/gemini-* is the Gemini API (Gemini is not on Hugging Face); google/gemma-* is a Hugging Face model
+        if prefix == "google" and hosted_provider(rest) == "google":
+            return "google", rest
     # a route in front of an organisation/name, e.g. groq/openai/gpt-oss-120b
     if prefix in _ROUTES and is_repo_id(rest):
         return _ROUTES[prefix], rest
