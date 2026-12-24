@@ -78,7 +78,7 @@ class ScanTest(unittest.TestCase):
         self.assertIn("claude-3-opus", everything)
         self.assertNotIn("claude-3-opus", strict)
         self.assertIn("more below --min-confidence not shown", strict)
-        self.assertIn("CONFIDENCE", everything)
+        self.assertIn("Confidence", everything)
 
     def test_cyclonedx_carries_both_labels(self):
         document = json.loads(cyclonedx.render(scan(self.root)))

@@ -60,3 +60,4 @@ class ScanResult:
     online_note: str | None = None # what the online lookup found; None when it was not run
     hidden: int = 0                # models left out by --min-confidence
     ignored_folders: list[str] = field(default_factory=list)  # skipped by name, e.g. node_modules
+    files_total: int = 0           # files that were looked at, read or not; 0 when not known

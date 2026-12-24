@@ -45,6 +45,8 @@ About 67 tests, around 3 seconds, no network. All use temporary folders and smal
 | `test_hosted.py` | Retired, deprecated, redirected and floating models; the shipped retirement list; notebook `pip` and help lines |
 | `test_online.py` | The Hugging Face lookup with a fake server function: parsing, cache, rate limits, redirects, license warnings |
 | `test_known.py` | The known-model list, Compose defaults, names that are only mentioned |
+| `test_terminal.py` | The report layout: table drawing and widths, box lines, color, narrow windows, `--plain`, `-o` files, `--help` |
+| `test_black_box_fixes.py` | Fixes from testing the released package: UTF-16 files, file counts, unpinned shell downloads, the `google/gemini` label |
 | `test_cyclonedx.py` | Output content, and validation against the official schema (skipped without the `dev` extra) |
 | `test_data.py` | `models.json` follows its rules and the JSON Schema; the validator finds each kind of damage; the updaters' merge and save steps |
 | `test_release.py` | Version matches the package metadata; data files are listed for packaging |

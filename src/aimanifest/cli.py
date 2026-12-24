@@ -14,7 +14,19 @@ from .checks.rules import SEVERITIES
 from .core import confidence
 from .core.scanner import ScanError, scan
 from .enrich import huggingface
-from .output import cyclonedx, terminal
+from .output import cyclonedx, table, terminal
+
+KEY = """columns in the report:
+  Listed       official = named in the provider's own SDK or docs; community = named by models.dev or LiteLLM
+  Confidence   high = used in a model setting, loader or call; medium = used but unfamiliar, or only
+               mentioned and clearly a model; low = only mentioned and not clearly a model
+  Use          used = the code loads or calls it (retirement checks apply); referenced = it only appears, for
+               example in a table or a list of supported models
+"""
+
+
+def _count(number: int, word: str) -> str:
+    return f"{number} {word}{'' if number == 1 else 's'}"
 
 
 def _emit(text: str):
@@ -35,10 +47,14 @@ def _run(argv) -> int:
     parser = argparse.ArgumentParser(prog="aimanifest", description="Know what AI is inside your code.")
     parser.add_argument("--version", action="version", version=__version__)
     commands = parser.add_subparsers(dest="command", required=True)
-    command = commands.add_parser("scan", help="list the AI models used in a folder")
-    command.add_argument("path", nargs="?", default=".")
+    command = commands.add_parser("scan", help="list the AI models used in a folder", epilog=KEY,
+                                  formatter_class=argparse.RawDescriptionHelpFormatter)
+    command.add_argument("path", nargs="?", default=".",
+                         help="folder to scan, or one source file (default: the current folder)")
     command.add_argument("--format", choices=["table", "cyclonedx"], default="table")
-    command.add_argument("-o", "--output", help="write the result to a file")
+    command.add_argument("--plain", action="store_true",
+                         help="with --format table: the simple list layout, without tables or color")
+    command.add_argument("-o", "--output", help="write the result to a file (UTF-8, tables in plain ASCII)")
     command.add_argument("--include-tests", action="store_true", help="also scan test files")
     command.add_argument("-v", "--verbose", action="store_true", help="show every location")
     command.add_argument("--fail-on", choices=SEVERITIES,
@@ -50,6 +66,8 @@ def _run(argv) -> int:
     command.add_argument("--online", action="store_true",
                          help="ask huggingface.co for licenses and versions (sends it the model names)")
     args = parser.parse_args(argv)
+    if args.plain and args.format != "table":
+        parser.error("--plain only applies to --format table")
 
     root = Path(args.path)
     if not root.exists():
@@ -61,11 +79,18 @@ def _run(argv) -> int:
         result = confidence.at_least(result, args.min_confidence)
         if args.online:
             huggingface.enrich(result)
-        text = (cyclonedx.render(result) if args.format == "cyclonedx"
-                else terminal.render(result, args.verbose))
+        if args.format == "cyclonedx":
+            text = cyclonedx.render(result)
+        else:
+            width, boxes, color = table.screen(sys.stdout if not args.output else None)
+            text = terminal.render(result, args.verbose, plain=args.plain, width=width, boxes=boxes, color=color)
         if args.output:
-            Path(args.output).write_text(text + "\n", encoding="utf-8")
-            print(f"Wrote {args.output} ({len(result.components)} model(s))")
+            try:
+                Path(args.output).write_text(text + "\n", encoding="utf-8")
+            except OSError as error:
+                print(f"aimanifest: cannot write {args.output}: {error.strerror or error}", file=sys.stderr)
+                return 2
+            print(f"Wrote {args.output} ({_count(len(result.components), 'model')})")
         else:
             _emit(text)
     except (OSError, ScanError) as error:

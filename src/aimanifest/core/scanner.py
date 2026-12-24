@@ -133,6 +133,9 @@ def scan(root: Path, include_tests: bool = False, today: datetime.date | None = 
                     add(provider, model_id, Evidence(name, line, rule))
                 for line in text.remote_code_lines(source, "shell" if suffix == ".sh" else "yaml"):
                     risk(name, (line, "remote-code", "high", None, False))
+                if suffix == ".sh":
+                    for line, model in text.unpinned_downloads(source):
+                        risk(name, (line, "unpinned-model", "medium", model, False))
         except Exception as error:  # hostile input can raise anything
             failed(name, error)
 
@@ -151,4 +154,4 @@ def scan(root: Path, include_tests: bool = False, today: datetime.date | None = 
     findings.sort(key=order)
     count = sum(1 for _, name in sources if name not in unread)  # files that were read
     return ScanResult(ordered, weights, unresolved, skipped, count, findings,
-                      hosted.list_note(ordered, today), ignored_folders=ignored)
+                      hosted.list_note(ordered, today), ignored_folders=ignored, files_total=len(sources))

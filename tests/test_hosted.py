@@ -51,7 +51,7 @@ model = "gpt-8-fine"
         self.assertEqual({f.model: (f.rule, f.severity) for f in result.findings}, {
             "gpt-3-old": ("retired-model", "high"), "gpt-4-soon": ("deprecated-model", "high"),
             "gpt-5-later": ("deprecated-model", "medium"), "gpt-6-moved": ("redirected-model", "medium")})
-        shown = terminal.render(result)
+        shown = terminal.render(result, plain=True)
         self.assertIn("gpt-3-old: shut down Jun 1, 2029; use gpt-9", shown)
         self.assertIn("(10 days left)", shown)
         self.assertNotIn("over 90 days old", shown)

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from ..core import known
 from .names import (API_URL, CLEAR_KEY, HOSTED_ONLY_KEYS, classify, hosted_provider, is_model_key, is_tokenizer_key,
                     strong, unfamiliar)
-from .text import remote_code_lines, scan_shell
+from .text import remote_code_lines, scan_shell, unpinned_downloads
 
 # calls whose first argument names a model
 LOADERS = {"from_pretrained", "SentenceTransformer", "CrossEncoder"}
@@ -668,6 +668,8 @@ def scan_notebook(source: str, modules=None, relative=""):
     def shell_flags(cell, lines):
         issues.extend((cell, (line, "remote-code", "high", None, False))
                       for line in remote_code_lines("\n".join(lines), "shell"))
+        issues.extend((cell, (line, "unpinned-model", "medium", model, False))
+                      for line, model in unpinned_downloads("\n".join(lines)))
 
     document = json.loads(source)
     cells = document.get("cells", []) if isinstance(document, dict) else None
