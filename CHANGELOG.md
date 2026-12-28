@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Reads `.env` files, TOML, JSON and Dockerfiles, only values under model keys. JSON that is not a settings file is
+  referenced, not used. Lock files, `package.json`, minified JSON and JSON over 1 MB are skipped.
+- The model list now includes Ollama's library (`llama3`, `mistral`, `phi3`, `openhermes`, ...) with provider
+  `ollama`, and `llama3.1:8b` matches `llama3.1`. A bare Ollama word counts under a model setting, not in a list.
+- Finds a model name given as the first argument of a `complete` or `embed` call, and a plain pretrained name
+  (`bert-base-uncased`) under a `checkpoint` setting.
+
 ## 0.1.1 (preview)
 
 - Model and retirement data refreshed on 2026-12-24.

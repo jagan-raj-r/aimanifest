@@ -46,6 +46,8 @@ About 67 tests, around 3 seconds, no network. All use temporary folders and smal
 | `test_online.py` | The Hugging Face lookup with a fake server function: parsing, cache, rate limits, redirects, license warnings |
 | `test_known.py` | The known-model list, Compose defaults, names that are only mentioned |
 | `test_terminal.py` | The report layout: table drawing and widths, box lines, color, narrow windows, `--plain`, `-o` files, `--help` |
+| `test_config_reader.py` | `.env`, TOML, JSON and Dockerfile settings: model keys only, templates and placeholders, settings versus other JSON, broken files |
+| `test_positional.py` | A model name passed to a `complete`/`embed` call, `checkpoint` settings, `x or "default"` |
 | `test_black_box_fixes.py` | Fixes from testing the released package: UTF-16 files, file counts, unpinned shell downloads, the `google/gemini` label |
 | `test_cyclonedx.py` | Output content, and validation against the official schema (skipped without the `dev` extra) |
 | `test_data.py` | `models.json` follows its rules and the JSON Schema; the validator finds each kind of damage; the updaters' merge and save steps |

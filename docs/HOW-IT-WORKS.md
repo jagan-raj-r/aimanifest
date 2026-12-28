@@ -9,6 +9,8 @@ This page explains what the scanner reads, how it decides that a string is a mod
 | Python and notebooks | Variables set in an earlier notebook cell are followed, and `!` shell lines are scanned for downloads. Hugging Face style names and hosted models (OpenAI, Anthropic, Google, AWS Bedrock and others), including names held in variables, imported constants, environment-variable defaults and tables of models |
 | YAML | Model settings such as `model: gpt-4o`, and Docker Compose defaults such as `${MODEL:-org/name}` |
 | Shell scripts | Model downloads and obvious model settings |
+| `.env`, TOML, JSON | Only a value under a key that names a model (`LLM_MODEL`, `model`, `ModelId`, `deploymentName`), never the rest of the text. JSON counts as used only in settings files (`*settings*`, `*config*`); other JSON, such as a recorded response, is referenced. Lock files, `package.json`, `tsconfig`, minified JSON and JSON over 1 MB are skipped |
+| Dockerfiles | `ENV` and `ARG` settings, and `RUN` lines read like a shell script (downloads, `huggingface-cli download` without a revision) |
 | Weight files | Listed by name and size, never opened |
 
 Test files are skipped unless you pass `--include-tests`. The scanned code is parsed, never imported or run. Comments are not scanned. Notebook outputs are discarded while reading, so large notebooks are covered.
