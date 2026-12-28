@@ -290,7 +290,7 @@ class _Visitor(ast.NodeVisitor):
             return
         for item in items:
             value = None if item is None else _text(item)
-            if value is not None and known.match(value):
+            if value is not None and known.match(value, collection=True):
                 self.accept(value, item.lineno, "python.listed-collection" + suffix)
 
     def lookup(self, node):
@@ -524,7 +524,7 @@ class _Visitor(ast.NodeVisitor):
             if isinstance(item, (ast.Tuple, ast.List)) and item.elts:
                 item = item.elts[0]  # (name, limit) pairs
             value = _text(item)
-            if value and known.match(value):
+            if value and known.match(value, collection=True):
                 items.append((value, item.lineno))
         if len(items) >= 2:
             for value, line in items:
@@ -547,7 +547,7 @@ class _Visitor(ast.NodeVisitor):
                 self.assigned(_text(key) or "", value, direct=True)
         # a table with several listed names as keys is a table of models, e.g. {"text-embedding-3-small": 1536, ...}
         keys = [_text(k) for k in node.keys if k is not None]
-        if sum(1 for k in keys if k and known.match(k)) >= 2:
+        if sum(1 for k in keys if k and known.match(k, collection=True)) >= 2:
             self.listed_collection(node)
         for key, value in zip(node.keys, node.values):
             if key is not None:

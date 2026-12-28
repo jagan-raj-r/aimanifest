@@ -15,7 +15,8 @@ LIST = {"schema_version": 1, "checked": {"names": "2030-01-01", "retirements": "
             "@cf/meta/thing": {"provider": "cloudflare", "tier": "community"},
             "vendor/embed-x": {"provider": "unknown", "tier": "community"},
             "side-note": {"provider": "unknown", "tier": "community"},
-            "old-thing": {"provider": "openai", "tier": "lifecycle", "status": "deprecated"}}}
+            "old-thing": {"provider": "openai", "tier": "lifecycle", "status": "deprecated"},
+            "llama3.1": {"provider": "ollama", "tier": "community"}}}
 
 
 class KnownListTest(unittest.TestCase):
@@ -26,6 +27,19 @@ class KnownListTest(unittest.TestCase):
         original = known.data
         self.addCleanup(setattr, known, "data", original)
         known.data = lambda: LIST
+
+    def test_ollama_name_with_a_tag_is_known(self):
+        self.assertEqual(known.match("llama3.1:8b"), ("ollama", "llama3.1:8b"))
+        self.assertEqual(known.match("llama3.1"), ("ollama", "llama3.1"))
+        self.assertIsNone(known.match("deep-thing:8b"))  # only Ollama names take a tag
+        self.assertIsNone(known.match("notamodel:8b"))
+
+    def test_a_bare_ollama_word_does_not_count_in_a_list(self):
+        self.assertEqual(known.match("llama3.1", collection=True), None)
+        self.assertEqual(known.match("llama3.1:8b", collection=True), ("ollama", "llama3.1:8b"))
+        self.assertEqual(known.match("deep-thing", collection=True), ("deepseek", "deep-thing"))
+        found = self.found(self.scan('PROVIDERS = ["llama3.1", "deep-thing"]\nmodel = "llama3.1"\n'))
+        self.assertEqual(found, {"llama3.1": ("ollama", "community")})
 
     def scan(self, source, name="a.py"):
         (self.root / name).write_text(source, encoding="utf-8")
