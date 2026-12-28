@@ -4,9 +4,10 @@ from pathlib import Path
 
 from ..checks import hosted
 from ..checks.rules import PICKLE_SUFFIXES, order
-from ..detectors import python, text
+from ..detectors import config, python, text
 from . import confidence, known
-from .files import SOURCE_SUFFIXES, find_files, is_weight_file, read_text, readable
+from .files import (SOURCE_SUFFIXES, find_files, is_dockerfile, is_env_file, is_settings_file, is_weight_file,
+                    read_text, readable)
 from .model import Component, Evidence, Finding, ScanResult, WeightFile
 from .notebook import read_notebook
 
@@ -75,7 +76,8 @@ def scan(root: Path, include_tests: bool = False, today: datetime.date | None = 
         line, rule, severity, model, runtime = issue
         findings.append(Finding(rule, severity, Evidence(name, line, rule, cell), model, runtime))
 
-    if root.is_file() and root.suffix.lower() not in SOURCE_SUFFIXES and not is_weight_file(root):
+    if (root.is_file() and root.suffix.lower() not in SOURCE_SUFFIXES and not is_weight_file(root)
+            and not is_settings_file(root)):
         raise ScanError(f"unsupported file type {root.suffix or root.name!r}; "
                         f"it reads {', '.join(sorted(SOURCE_SUFFIXES))} files and folders")
 
@@ -126,6 +128,22 @@ def scan(root: Path, include_tests: bool = False, today: datetime.date | None = 
                 unresolved += [Evidence(name, line, "python.runtime-name", cell) for cell, line in runtime]
                 if broken:
                     skipped.append(f"{name}: {broken} cell(s) could not be parsed")
+            elif is_settings_file(path) and suffix not in (".yaml", ".yml", ".sh"):
+                source = read_text(path)
+                if is_env_file(path.name):
+                    found = config.scan_env(source)
+                elif is_dockerfile(path.name):
+                    found = config.scan_dockerfile(source, path.name)
+                    for line, model in text.unpinned_downloads(config.dockerfile_as_shell(source)):
+                        risk(name, (line, "unpinned-model", "medium", model, False))
+                    for line in text.remote_code_lines(config.dockerfile_as_shell(source), "shell"):
+                        risk(name, (line, "remote-code", "high", None, False))
+                elif suffix == ".toml":
+                    found = config.scan_toml(source)
+                else:
+                    found = config.scan_json(source, config.is_settings_name(path.name))
+                for line, provider, model_id, rule in found:
+                    add(provider, model_id, Evidence(name, line, rule))
             elif suffix in (".yaml", ".yml", ".sh"):
                 source = read_text(path)
                 found = text.scan_shell(source, path.name) if suffix == ".sh" else text.scan_yaml(source)

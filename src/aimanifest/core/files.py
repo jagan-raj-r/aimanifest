@@ -13,6 +13,9 @@ SKIP_DIRS = {".git", ".hg", ".svn", ".github", "node_modules", "__pycache__", ".
 UNLISTED_DIRS = {".git", ".hg", ".svn", "__pycache__"}
 TEST_DIRS = {"test", "tests"}
 MAX_BYTES = 5 * 1024 * 1024
+# JSON that is data or a lock file, not settings; large JSON files are nearly always data too
+NOT_SETTINGS = ("lock", ".min.", "tsconfig", "package.json")
+MAX_JSON_BYTES = 1024 * 1024
 # a Python file is turned into a tree that takes about 20 times its size, and files this large are
 # nearly always generated data
 MAX_PYTHON_BYTES = 2 * 1024 * 1024
@@ -22,6 +25,33 @@ def is_test_file(relative: Path) -> bool:
     name = relative.name
     return (any(part.lower() in TEST_DIRS for part in relative.parts[:-1])
             or name.startswith("test_") or name.endswith("_test.py") or name == "conftest.py")
+
+
+def is_env_file(name: str) -> bool:
+    """.env, .env.example, .env.local, example.env ... (a file the project uses to set its environment)."""
+    name = name.lower()
+    return name == ".env" or name.startswith(".env.") or name.endswith(".env")
+
+
+def is_dockerfile(name: str) -> bool:
+    name = name.lower()
+    return name in ("dockerfile", "containerfile") or name.startswith(("dockerfile.", "containerfile.")) \
+        or name.endswith((".dockerfile", ".containerfile"))
+
+
+def is_settings_json(name: str) -> bool:
+    name = name.lower()
+    return name.endswith(".json") and not any(word in name for word in NOT_SETTINGS)
+
+
+def is_toml(name: str) -> bool:
+    return name.lower().endswith(".toml")
+
+
+def is_settings_file(path: Path) -> bool:
+    """.env files, TOML and JSON settings, Dockerfiles: read only under model keys."""
+    name = path.name
+    return is_env_file(name) or is_dockerfile(name) or is_toml(name) or is_settings_json(name)
 
 
 def is_weight_file(path: Path) -> bool:
@@ -87,7 +117,7 @@ def find_files(root: Path, include_tests: bool = False, note=None, ignored=None)
         for name in sorted(files):
             path = Path(folder) / name
             relative = path.relative_to(root)
-            if not (path.suffix.lower() in SOURCE_SUFFIXES or is_weight_file(path)):
+            if not (path.suffix.lower() in SOURCE_SUFFIXES or is_weight_file(path) or is_settings_file(path)):
                 continue
             if not include_tests and is_test_file(relative):
                 continue
@@ -101,6 +131,8 @@ def find_files(root: Path, include_tests: bool = False, note=None, ignored=None)
                 note(readable(relative.as_posix()), f"{kind}, not followed")
             elif not stat.S_ISREG(info.st_mode):
                 note(readable(relative.as_posix()), "not a regular file")
+            elif path.suffix.lower() == ".json" and info.st_size > MAX_JSON_BYTES:
+                continue
             else:
                 yield path, relative
 
