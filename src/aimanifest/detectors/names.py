@@ -157,6 +157,20 @@ def unfamiliar(value: str) -> tuple[str, str] | None:
     return None
 
 
+PLAIN_NAME = re.compile(r"[a-z][a-z0-9]*(?:[-.][a-z0-9]+)+")
+
+
+def plain_name(value: str) -> tuple[str, str] | None:
+    """A lowercase hyphenated name such as solar-mini, accepted only where the code passes it to a call that
+    asks a model (a function named ...complete... or ...embed...)."""
+    value = value.strip()
+    if (len(value) > MAX_NAME or len(value) < 5 or is_non_model(value) or is_family(value)
+            or not PLAIN_NAME.fullmatch(value) or value.startswith(PLACEHOLDERS)
+            or value.endswith(FILE_SUFFIXES)):
+        return None
+    return "unknown", value
+
+
 def classify(value: str, loader: bool = False) -> tuple[str, str] | None:
     """Return (provider, model id) for a string used as a model, or None.
 

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from ..core import known
 from .names import (API_URL, CLEAR_KEY, HOSTED_ONLY_KEYS, classify, hosted_provider, is_model_key, is_tokenizer_key,
-                    strong, unfamiliar)
+                    plain_name, strong, unfamiliar)
 from .text import remote_code_lines, scan_shell, unpinned_downloads
 
 # calls whose first argument names a model
@@ -27,6 +27,9 @@ REFERENCE = ".reference"
 NOT_MODEL_CALLS = {"print", "startswith", "endswith", "format", "join", "replace", "split", "strip", "match",
                    "search", "fullmatch", "sub", "compile", "warn", "warning", "debug", "info", "error",
                    "exception", "critical", "echo", "write"}  # ends the rule of a mention that is not a call, e.g. in a sample API response
+# calls whose first argument is a model name when the function is named for asking a model (complete, embed),
+# e.g. openai_complete_if_cache("solar-mini", prompt)
+ASKING_CALLS = ("complet", "embed")
 EXAMPLE_KEYS = {"example", "examples"}
 # a name that says it holds several models: MODELS, _MODELS, models_by_size, get_available_embedding_models
 MODELS_NAME = re.compile(r"(?:^|_)models(?:_|$)", re.IGNORECASE)
@@ -261,8 +264,9 @@ class _Visitor(ast.NodeVisitor):
             nodes = self._walked[id(function)] = list(_walk_scope(function.body))
         return nodes
 
-    def accept(self, value, line, rule, loader=False, defined=None, hosted_only=False, clear=False):
-        result = classify(value, loader) or known.match(value) or (unfamiliar(value) if clear else None)
+    def accept(self, value, line, rule, loader=False, defined=None, hosted_only=False, clear=False, plain=False):
+        result = (classify(value, loader) or known.match(value) or (unfamiliar(value) if clear else None)
+                  or (plain_name(value) if plain else None))
         if result is None or (hosted_only and hosted_provider(result[1]) is None):
             return False
         key = (line, *result)
@@ -505,6 +509,9 @@ class _Visitor(ast.NodeVisitor):
         if last in NOT_MODEL_CALLS or last.startswith(("assert", "log")):
             return
         rule = "python.call-argument" + (REFERENCE if "token" in last or "encoding" in last else self.mention())
+        first = _text(node.args[0]) if node.args else None
+        if first and any(word in last for word in ASKING_CALLS) and "token" not in last and not strong(first):
+            self.accept(first, node.args[0].lineno, "python.call-positional" + self.mention(), plain=True)
         for arg in node.args:
             value = _text(arg)
             if value and strong(value):
