@@ -10,7 +10,7 @@ import warnings
 from dataclasses import dataclass
 
 from ..core import known
-from .names import (API_URL, CLEAR_KEY, HOSTED_ONLY_KEYS, classify, hosted_provider, is_model_key, is_tokenizer_key,
+from .names import (API_URL, CLEAR_KEY, HOSTED_ONLY_KEYS, classify, hosted_provider, is_checkpoint_key, is_model_key, is_tokenizer_key,
                     plain_name, strong, unfamiliar)
 from .text import remote_code_lines, scan_shell, unpinned_downloads
 
@@ -265,8 +265,11 @@ class _Visitor(ast.NodeVisitor):
         return nodes
 
     def accept(self, value, line, rule, loader=False, defined=None, hosted_only=False, clear=False, plain=False):
-        result = (classify(value, loader) or known.match(value) or (unfamiliar(value) if clear else None)
-                  or (plain_name(value) if plain else None))
+        result = classify(value, loader)
+        if plain == "checkpoint" and result and result[0] in ("hf-style", "api-catalog"):
+            result = None  # runs/step_500 is a folder of the project, not an organisation/name
+        result = (result or known.match(value) or (unfamiliar(value) if clear else None)
+                  or (plain_name(value, strict=plain == "checkpoint") if plain else None))
         if result is None or (hosted_only and hosted_provider(result[1]) is None):
             return False
         key = (line, *result)
@@ -274,9 +277,10 @@ class _Visitor(ast.NodeVisitor):
             self.found[key] = Hit(line, *result, rule, defined)
         return True
 
-    def take(self, node, rule, loader=False, hosted_only=False, clear=False):
+    def take(self, node, rule, loader=False, hosted_only=False, clear=False, plain=False):
         for literal in _literals(node):
-            self.accept(literal.value, literal.lineno, rule, loader, hosted_only=hosted_only, clear=clear)
+            self.accept(literal.value, literal.lineno, rule, loader, hosted_only=hosted_only, clear=clear,
+                        plain=plain)
 
     def mention(self) -> str:
         """REFERENCE when the code only mentions a name: a sample response, or a list for a tokenizer."""
@@ -474,6 +478,8 @@ class _Visitor(ast.NodeVisitor):
                     self.follow(binding, kw.value.lineno, "python.keyword.variable", False)
             elif kw.arg in HOSTED_ONLY_KEYS:
                 self.take(kw.value, "python.keyword", hosted_only=True)
+            elif is_checkpoint_key(kw.arg):
+                self.take(kw.value, "python.keyword", plain="checkpoint")
         self.generic_visit(node)
 
     def assigned(self, name, value, direct=False):
@@ -486,6 +492,8 @@ class _Visitor(ast.NodeVisitor):
             self.take(value, rule, clear=direct and bool(CLEAR_KEY.search(name)))
         elif name.lower() in HOSTED_ONLY_KEYS or name.lower().startswith("models_to_"):
             self.take(value, rule, hosted_only=True)
+        elif is_checkpoint_key(name):
+            self.take(value, rule, plain="checkpoint")
         if MODELS_NAME.search(name):  # after the above, so a name that is also a plain setting keeps its rule
             self.listed_collection(value)
 
