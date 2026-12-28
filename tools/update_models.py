@@ -6,7 +6,8 @@ Usage: python tools/update_models.py              download the sources now
 
 Two levels, and the official one wins:
   official   the provider's own SDK or documentation
-  community  models.dev and LiteLLM, both MIT licensed and not confirmed by the providers
+  community  models.dev and LiteLLM, both MIT licensed and not confirmed by the providers, and the list of
+             models Ollama publishes at ollama.com/library (local models, provider "ollama")
 
 Only names and the company that makes the model are kept. Review the difference before committing. A rebuild
 that drops more than 5% of the models writes nothing unless --allow-shrink is given.
@@ -30,6 +31,7 @@ SOURCES = {  # file name -> address
     "voyage_emb.md": "https://docs.voyageai.com/docs/embeddings.md",
     "modelsdev.json": "https://models.dev/api.json",
     "litellm.json": RAW + "BerriAI/litellm/main/model_prices_and_context_window.json",
+    "ollama_library.html": "https://ollama.com/library",
 }
 # file -> (provider, pattern for a name, fewest names expected)
 OFFICIAL = {
@@ -53,6 +55,20 @@ NOT_MODELS = {"text-to-speech", "speech-to-text", "text-embedding", "computer-us
 
 def usable(name: str) -> bool:
     return bool(NAME.fullmatch(name)) and name.lower() not in NOT_MODELS
+
+
+OLLAMA_NAME = re.compile(r"[a-z0-9][a-z0-9._-]{1,60}")
+
+
+def ollama(pages: dict) -> dict:
+    """Names from Ollama's library page: each model is a link to /library/<name>. A plain word such as
+    "mistral" or "phi3" is a model there, so these names need no separator; the scanner only trusts them
+    where the code clearly names a model."""
+    names = {n.lower() for n in re.findall(r'href="/library/([^"/?#]+)"', pages["ollama_library.html"])}
+    names = {n for n in names if OLLAMA_NAME.fullmatch(n)}
+    if len(names) < 150:
+        sys.exit(f"ollama_library.html: only {len(names)} names found; the layout may have changed")
+    return {name: "ollama" for name in names}
 
 
 def official(pages: dict) -> dict:
@@ -114,7 +130,9 @@ def main():
             pages[name] = fetch_page(url, 90)
     first = official(pages)
     second = {name: provider for name, provider in community(pages).items() if name not in first}
-    print(f"official: {len(first)} names, community: {len(second)} more")
+    local = {name: provider for name, provider in ollama(pages).items() if name not in first and name not in second}
+    second.update(local)  # a name another list already knows keeps its entry
+    print(f"official: {len(first)} names, community: {len(second)} more (Ollama: {len(local)})")
     previous = modeldata.load()
     names = {name: ("official", provider) for name, provider in first.items()}
     names.update({name: ("community", provider) for name, provider in second.items()})
