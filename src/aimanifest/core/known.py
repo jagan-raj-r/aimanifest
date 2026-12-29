@@ -15,13 +15,33 @@ def data() -> dict:
     return json.loads(resources.files("aimanifest.data").joinpath("models.json").read_text(encoding="utf-8"))
 
 
+def _record(name: str) -> dict | None:
+    models = data()["models"]
+    key = name.lower()
+    record = models.get(key)
+    if record is None and ":" in key:  # Ollama writes name:tag, e.g. llama3.1:8b
+        head = models.get(key.partition(":")[0])
+        if head and head["provider"] == "ollama":
+            return head
+    return record
+
+
 def level(name: str) -> str | None:
     """"official", "community" or None."""
-    record = data()["models"].get(name.lower())
+    record = _record(name)
     return record["tier"] if record and record["tier"] != "lifecycle" else None
 
 
-def match(value: str) -> tuple[str, str] | None:
-    """(provider, name) when the string is a listed model name."""
+def match(value: str, collection: bool = False) -> tuple[str, str] | None:
+    """(provider, name) when the string is a listed model name.
+
+    In a list or table of names (`collection`), a bare Ollama name such as "mistral" does not count: it is an
+    ordinary word, and a list of provider names would look like a table of models.
+    """
     name = value.strip()
-    return (data()["models"][name.lower()]["provider"], name) if level(name) else None
+    if not level(name):
+        return None
+    provider = _record(name)["provider"]
+    if collection and provider == "ollama" and ":" not in name:
+        return None
+    return provider, name

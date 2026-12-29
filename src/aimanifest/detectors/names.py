@@ -21,6 +21,8 @@ BARE_ID = re.compile(r"[A-Za-z][\w.-]{2,95}")
 MODEL_KEY = re.compile(
     r"(?:^|_)(?:(?:model|models|llm|lm|vision_tower|tokenizer)(?:_(?:id|ids|name|names|path|name_or_path|checkpoint))?"
     r"|repo_id|(?:default|pretrained)_checkpoint)$", re.IGNORECASE)
+# a setting that names a pretrained checkpoint: a plain name such as bert-base-uncased counts there
+CHECKPOINT_KEY = re.compile(r"(?:^|_)checkpoint(?:_name)?$", re.IGNORECASE)
 # settings so clearly about one model that an unfamiliar name is still reported
 CLEAR_KEY = re.compile(r"(?:^|_)(?:model|model_id)$|^model_name$", re.IGNORECASE)
 # one token with a model signal: a name:tag (mistral-nemo:latest) or a digit with a separator (all-MiniLM-L6-v2,
@@ -133,6 +135,10 @@ def is_tokenizer_key(name: str) -> bool:
     return bool(TOKENIZER_KEY.search(name.lstrip("-").replace("-", "_")))
 
 
+def is_checkpoint_key(name: str) -> bool:
+    return bool(CHECKPOINT_KEY.search(name.lstrip("-").replace("-", "_")))
+
+
 def is_model_key(name: str) -> bool:
     return bool(MODEL_KEY.search(name.lstrip("-").replace("-", "_")))
 
@@ -155,6 +161,27 @@ def unfamiliar(value: str) -> tuple[str, str] | None:
             and not value.lower().endswith(FILE_SUFFIXES)):
         return "unknown", value
     return None
+
+
+PLAIN_NAME = re.compile(r"[a-z][a-z0-9]*(?:[-.][a-z0-9]+)+")
+
+
+# words that mark a pretrained checkpoint name such as bert-base-uncased
+SIZE_WORD = re.compile(r"(?:^|[-.])(?:base|large|small|tiny|medium|mini|xl|uncased|cased|distil\w*)(?:[-.]|$)")
+
+
+def plain_name(value: str, strict: bool = False) -> tuple[str, str] | None:
+    """A lowercase hyphenated name such as solar-mini, accepted only where the code passes it to a call that
+    asks a model (a function named ...complete... or ...embed...). `strict` (a checkpoint setting, which also
+    holds labels such as "single-best") needs a digit or a size word as well."""
+    value = value.strip()
+    if strict and not (re.search(r"\d", value) or SIZE_WORD.search(value)):
+        return None
+    if (len(value) > MAX_NAME or len(value) < 5 or is_non_model(value) or is_family(value)
+            or not PLAIN_NAME.fullmatch(value) or value.startswith(PLACEHOLDERS)
+            or value.endswith(FILE_SUFFIXES)):
+        return None
+    return "unknown", value
 
 
 def classify(value: str, loader: bool = False) -> tuple[str, str] | None:

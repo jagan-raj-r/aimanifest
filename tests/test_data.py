@@ -203,5 +203,17 @@ class SaveTest(unittest.TestCase):
         self.assertEqual(modeldata.load(), GOOD)
 
 
+class OllamaListTest(unittest.TestCase):
+    def test_library_page_gives_names(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+        import update_models
+        page = "".join(f'<a href="/library/m{i}-x"></a>' for i in range(160)) + '<a href="/library/llama3.1"></a>'
+        found = update_models.ollama({"ollama_library.html": page})
+        self.assertEqual(found["llama3.1"], "ollama")
+        self.assertEqual(len(found), 161)
+        with self.assertRaises(SystemExit):
+            update_models.ollama({"ollama_library.html": "<html>changed</html>"})
+
+
 if __name__ == "__main__":
     unittest.main()

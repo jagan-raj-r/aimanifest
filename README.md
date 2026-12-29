@@ -84,7 +84,7 @@ It reads your files as text and, for Python, as a syntax tree. It never imports 
 
 It then merges repeated names into one entry, rates how sure it is about each, and checks them against a saved list of known models and retirement dates. The list ships inside the package, so the scan sends nothing anywhere. The one optional network step is `--online`, which looks up a Hugging Face model's license and version.
 
-It reads Python files, notebooks, YAML and shell scripts, and lists weight files by name and size without opening them. Details: [How it works](https://github.com/jagan-raj-r/aimanifest/blob/main/docs/HOW-IT-WORKS.md).
+It reads Python files, notebooks, YAML and shell scripts, and `.env`, TOML, JSON and Dockerfile settings (only values under model keys), and lists weight files by name and size without opening them. Details: [How it works](https://github.com/jagan-raj-r/aimanifest/blob/main/docs/HOW-IT-WORKS.md).
 
 ## Risks
 
@@ -116,7 +116,7 @@ A normal scan makes no network calls. Only `--online` does, and it sends model n
 ## Limits
 
 - Names decided at run time are counted but not identified.
-- Only Python, notebooks, YAML and shell scripts are read. Not read yet: `.env`, JSON and TOML files, Dockerfiles, JavaScript, TypeScript, Java and Go.
+- Python, notebooks, YAML, shell scripts, `.env`, TOML, JSON and Dockerfiles are read. Not read yet: JavaScript, TypeScript, Java, C# and Go.
 - Hosted open models, such as an open model served by Groq or Bedrock, get no license.
 - Provider names are inferred from naming; hosted names are not confirmed to exist.
 
