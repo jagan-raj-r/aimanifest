@@ -1,0 +1,171 @@
+{
+ "seed": 2026,
+ "picked": [
+  {
+   "repo": "MemTensor/skills-vote",
+   "category": "agent app",
+   "stars": 311,
+   "size_kb": 5246,
+   "language": "Python",
+   "branch": "main",
+   "url": "https://github.com/MemTensor/skills-vote",
+   "batch": "A",
+   "commit": "55ea783d1818457e21ed12138309d8da7e58ceb8"
+  },
+  {
+   "repo": "droidrun/mobilerun-agents",
+   "category": "agent app",
+   "stars": 493,
+   "size_kb": 28926,
+   "language": "Python",
+   "branch": "main",
+   "url": "https://github.com/droidrun/mobilerun-agents",
+   "batch": "A",
+   "commit": "5153487a441e4763bc9001dbab1eba8a63e3c84a"
+  },
+  {
+   "repo": "pierridotite/mobile-agent-testers",
+   "category": "agent app",
+   "stars": 5740,
+   "size_kb": 56969,
+   "language": "Python",
+   "branch": "main",
+   "url": "https://github.com/pierridotite/mobile-agent-testers",
+   "batch": "B",
+   "commit": "5d7ccc9c387569c8abca1cdcbdb1f2a7eb950a17"
+  },
+  {
+   "repo": "Integuru-AI/Integuru",
+   "category": "agent app",
+   "stars": 4811,
+   "size_kb": 13985,
+   "language": "Python",
+   "branch": "main",
+   "url": "https://github.com/Integuru-AI/Integuru",
+   "batch": "B",
+   "commit": "e52526d2f022cd4b54ee8c0412749abecda8ae63"
+  },
+  {
+   "repo": "agentpit-io/hunter-community",
+   "category": "agent app",
+   "stars": 608,
+   "size_kb": 104541,
+   "language": "Python",
+   "branch": "main",
+   "url": "https://github.com/agentpit-io/hunter-community",
+   "batch": "A",
+   "commit": "680730705f1a53880c43f2a7ecaf0a1807d7b132"
+  },
+  {
+   "repo": "synthetic-sciences/openscience",
+   "category": "typescript app",
+   "stars": 4529,
+   "size_kb": 89428,
+   "language": "TypeScript",
+   "branch": "main",
+   "url": "https://github.com/synthetic-sciences/openscience",
+   "batch": "A",
+   "commit": "262f9fa8934396fa78d812b966142f638070f0be"
+  },
+  {
+   "repo": "twinnydotdev/twinny",
+   "category": "typescript app",
+   "stars": 3735,
+   "size_kb": 68814,
+   "language": "TypeScript",
+   "branch": "main",
+   "url": "https://github.com/twinnydotdev/twinny",
+   "batch": "B",
+   "commit": "7345b0b20732e4088a30dbc28ef372006d595c6c"
+  },
+  {
+   "repo": "proma-ai/Proma",
+   "category": "typescript app",
+   "stars": 2249,
+   "size_kb": 24458,
+   "language": "TypeScript",
+   "branch": "main",
+   "url": "https://github.com/proma-ai/Proma",
+   "batch": "A",
+   "commit": "86d9dfb511db4c1e3ffded3b6c3e312996f50cbf"
+  },
+  {
+   "repo": "rafaelpadilla/Object-Detection-Metrics",
+   "category": "hugging face / vision / audio",
+   "stars": 5109,
+   "size_kb": 10880,
+   "language": "Python",
+   "branch": "master",
+   "url": "https://github.com/rafaelpadilla/Object-Detection-Metrics",
+   "batch": "B",
+   "commit": "a43e5909f42266421e64a490d1a2977b61f13d13"
+  },
+  {
+   "repo": "unitaryai/detoxify",
+   "category": "hugging face / vision / audio",
+   "stars": 1329,
+   "size_kb": 53328,
+   "language": "Python",
+   "branch": "master",
+   "url": "https://github.com/unitaryai/detoxify",
+   "batch": "B",
+   "commit": "84421cc4518096ee24345de71d4ab07e7335363c"
+  },
+  {
+   "repo": "roryclear/clearcam",
+   "category": "hugging face / vision / audio",
+   "stars": 3032,
+   "size_kb": 93245,
+   "language": "Python",
+   "branch": "main",
+   "url": "https://github.com/roryclear/clearcam",
+   "batch": "B",
+   "commit": "88a6d14f1595836dd959ac9c21e8ef3eb4ca2be0"
+  },
+  {
+   "repo": "TNT-Likely/PanWatch",
+   "category": "deploy",
+   "stars": 2746,
+   "size_kb": 26325,
+   "language": "Python",
+   "branch": "main",
+   "url": "https://github.com/TNT-Likely/PanWatch",
+   "batch": "A",
+   "commit": "59f9545bbcb197b38c5395a7df24e28673e3598c"
+  },
+  {
+   "repo": "0xMassi/webclaw",
+   "category": "deploy",
+   "stars": 2540,
+   "size_kb": 11593,
+   "language": "Rust",
+   "branch": "main",
+   "url": "https://github.com/0xMassi/webclaw",
+   "batch": "B",
+   "commit": "ee72ce519896da8b2f95479c4db822a57961cf5e"
+  },
+  {
+   "repo": "hemansnation/AI-Engineer-Headquarters",
+   "category": "notebooks",
+   "stars": 3783,
+   "size_kb": 109265,
+   "language": "Jupyter Notebook",
+   "branch": "master",
+   "url": "https://github.com/hemansnation/AI-Engineer-Headquarters",
+   "batch": "B",
+   "commit": "36bd77447f9f8d457b251bc8d6693e5be7cbdc4e"
+  },
+  {
+   "repo": "Exorust/TorchLeet",
+   "category": "notebooks",
+   "stars": 2713,
+   "size_kb": 2163,
+   "language": "Jupyter Notebook",
+   "branch": "main",
+   "url": "https://github.com/Exorust/TorchLeet",
+   "batch": "A",
+   "commit": "f3fbb0bf547a732accd42c20d6c6feaf1e336f8e"
+  }
+ ],
+ "note": "Picked by benchmark/helpers/pick_repos.py (seed 2026). Batch B is frozen: scanned once, never studied or tuned on."
+}

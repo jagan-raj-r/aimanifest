@@ -2,7 +2,9 @@
 Usage: python score.py <folder with <key name>.json outputs> [--format cdxgen|ai-bom] [-v]"""
 import argparse, json, pathlib, posixpath, re, sys
 
-EXT = r"\.(py|ipynb|ya?ml|sh|json)$"
+# files the tool reads: Python, notebooks, YAML, shell, JSON, TOML, .env files and Dockerfiles
+EXT = (r"(\.(py|ipynb|ya?ml|sh|json|toml|env)$)|((^|/)\.env[^/]*$)"
+       r"|((^|/)(docker|container)file[^/]*$)|(\.(docker|container)file$)")
 
 def prop(c, name):
     return [p.get("value", "") for p in c.get("properties", []) if p.get("name") == name]
@@ -19,7 +21,7 @@ def relative(path, key):
     return posixpath.normpath(p)
 
 def in_scope(path, key):
-    return bool(re.search(EXT, path)) and any(s == "." or path.startswith(s + "/") for s in key["scope"])
+    return bool(re.search(EXT, path, re.I)) and any(s == "." or path.startswith(s + "/") for s in key["scope"])
 
 def claims(c, fmt):
     """Return the models a component claims, each as a list of equivalent names.
@@ -85,14 +87,17 @@ if __name__ == "__main__":
             bom = {}
         found, wrong, unnamed = score(key, bom, a.format)
         req = {e["id"] for e in key["required"]}
-        v01 = {e["id"] for e in key["required"] if e["v01"]}
-        print(f"{kp.stem:16} recall {pct(len(found), len(req)):14} v0.1-scope {pct(len(found & v01), len(v01)):14} "
+        # entries whose files are of a kind the tool reads; older keys say so with "v01"
+        v01 = {e["id"] for e in key["required"]
+               if e.get("v01", any(re.search(EXT, loc.split(":cell")[0].rsplit(":", 1)[0], re.I)
+                                   for loc in e["locations"]))}
+        print(f"{kp.stem:16} recall {pct(len(found), len(req)):14} files-it-reads {pct(len(found & v01), len(v01)):14} "
               f"precision {pct(len(found), len(found) + len(wrong)):14} unnamed-model entries {unnamed}")
         if a.verbose:
             print("   missed:", sorted(req - found)); print("   wrong:", sorted(wrong))
         T["found"] += len(found); T["wrong"] += len(wrong); T["req"] += len(req)
         T["f1"] += len(found & v01); T["r1"] += len(v01)
-    print(f"{'TOTAL':16} recall {pct(T['found'], T['req']):14} v0.1-scope {pct(T['f1'], T['r1']):14} "
+    print(f"{'TOTAL':16} recall {pct(T['found'], T['req']):14} files-it-reads {pct(T['f1'], T['r1']):14} "
           f"precision {pct(T['found'], T['found'] + T['wrong'])}")
     if missing:
         sys.exit(f"INCOMPLETE: no output for {', '.join(missing)}; totals are not comparable")
