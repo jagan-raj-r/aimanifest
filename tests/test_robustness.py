@@ -353,7 +353,8 @@ class CommandLineTest(unittest.TestCase):
             with contextlib.redirect_stdout(ClosedPipe()), contextlib.redirect_stderr(err):
                 code = cli.main(["scan", folder, "--fail-on", "high"])
         self.assertEqual(code, 1)  # the finding still decides the exit code
-        self.assertEqual(err.getvalue(), "")
+        self.assertNotIn("Broken pipe", err.getvalue())  # only the reason for the exit code is printed
+        self.assertNotIn("Traceback", err.getvalue())
 
     def test_findings_and_crashes_use_different_codes(self):
         with tempfile.TemporaryDirectory() as folder:

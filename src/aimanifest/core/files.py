@@ -4,14 +4,22 @@ import os
 import stat
 from pathlib import Path
 
-SOURCE_SUFFIXES = {".py", ".ipynb", ".yaml", ".yml", ".sh"}
+JS_SUFFIXES = {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts"}
+# declaration files, minified code and bundles hold no settings of the project
+JS_SKIP = (".d.ts", ".min.js", ".bundle.js", ".chunk.js")
+SOURCE_SUFFIXES = {".py", ".ipynb", ".yaml", ".yml", ".sh"} | JS_SUFFIXES
 # model weight files are listed by name and size only; they are never opened
 WEIGHT_SUFFIXES = {".safetensors", ".gguf", ".onnx", ".pt", ".pth", ".ckpt", ".nemo", ".tflite", ".mlmodel"}
 SKIP_DIRS = {".git", ".hg", ".svn", ".github", "node_modules", "__pycache__", ".venv", "venv",
              "site-packages", "dist", "build", ".tox", ".mypy_cache", ".pytest_cache"}
 # folders that never hold project code are skipped without being listed in the report
 UNLISTED_DIRS = {".git", ".hg", ".svn", "__pycache__"}
-TEST_DIRS = {"test", "tests"}
+# code in these languages is not read yet; the report counts such files so that a blind spot is never silent
+UNREAD_LANGUAGES = {
+    ".java": "Java", ".kt": "Kotlin", ".cs": "C#", ".go": "Go", ".rs": "Rust", ".rb": "Ruby", ".php": "PHP",
+    ".swift": "Swift", ".scala": "Scala", ".cpp": "C++", ".cc": "C++", ".c": "C", ".dart": "Dart",
+}
+TEST_DIRS = {"test", "tests", "__tests__"}
 MAX_BYTES = 5 * 1024 * 1024
 # JSON that is data or a lock file, not settings; large JSON files are nearly always data too
 NOT_SETTINGS = ("lock", ".min.", "tsconfig", "package.json")
@@ -24,7 +32,8 @@ MAX_PYTHON_BYTES = 2 * 1024 * 1024
 def is_test_file(relative: Path) -> bool:
     name = relative.name
     return (any(part.lower() in TEST_DIRS for part in relative.parts[:-1])
-            or name.startswith("test_") or name.endswith("_test.py") or name == "conftest.py")
+            or name.startswith("test_") or name.endswith("_test.py") or name == "conftest.py"
+            or ".test." in name or ".spec." in name)
 
 
 def is_env_file(name: str) -> bool:
@@ -80,17 +89,24 @@ def readable(name: str) -> str:
     return "".join(REPLACEMENT if 0xD800 <= ord(c) <= 0xDFFF else c for c in name)
 
 
-def find_files(root: Path, include_tests: bool = False, note=None, ignored=None):
+def find_files(root: Path, include_tests: bool = False, note=None, ignored=None, unread=None):
     """Yield (path, relative path) for files of interest.
 
     Nothing is followed through a link. What is left out because it could not be inspected, was a link,
     or was not a regular file is passed to `note(name, reason)`; folders skipped by name go to `ignored`.
+    Files in a language that is not read yet are counted by language in `unread`.
     """
     note = note or (lambda name, reason: None)
     ignored = ignored if ignored is not None else []
+    unread = unread if unread is not None else {}
     if root.is_file():
         yield root, Path(root.name)
         return
+
+    def count_unread(path: Path, relative: Path):
+        language = UNREAD_LANGUAGES.get(path.suffix.lower())
+        if language and (include_tests or not is_test_file(relative)):
+            unread[language] = unread.get(language, 0) + 1
 
     def refused(error):  # os.walk could not list a folder
         note(readable(Path(error.filename or root).relative_to(root).as_posix()) if error.filename else ".",
@@ -118,6 +134,9 @@ def find_files(root: Path, include_tests: bool = False, note=None, ignored=None)
             path = Path(folder) / name
             relative = path.relative_to(root)
             if not (path.suffix.lower() in SOURCE_SUFFIXES or is_weight_file(path) or is_settings_file(path)):
+                count_unread(path, relative)
+                continue
+            if path.suffix.lower() in JS_SUFFIXES and name.lower().endswith(JS_SKIP):
                 continue
             if not include_tests and is_test_file(relative):
                 continue

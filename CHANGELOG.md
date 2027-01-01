@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- Amazon Bedrock end-of-life dates (65 model IDs) from AWS's own list, also for IDs with a Region prefix (`us.`, `eu.`).
+  The earliest Region's date is used and the warning says so. `update_retirements.py --only bedrock` refreshes one provider.
+- New output formats: `--format sarif` (GitHub code scanning), `json` (for scripts) and `markdown` (a shareable report
+  with the risks, what was not read, and where an AI inventory can help as evidence for the EU AI Act, NIST AI RMF,
+  SOC 2 and ISO/IEC 42001).
+- CycloneDX: risks are now also written as `vulnerabilities` (rule as id, severity, advice, the component or project
+  affected), the report names the scanned project and its git commit, lists dependencies, and gives Hugging Face models a
+  `pkg:huggingface` purl.
+- A GitHub Action (`action.yml`) and a CI guide (`docs/CI.md`).
+- Accept risks on purpose: `# aimanifest: ignore[rule]` comments, `--write-baseline` / `--baseline`, and waivers in
+  `.aimanifest.toml` (rule, reason, optional model, file pattern and expiry). Suppressed risks are counted in the report.
+- New command `aimanifest diff old.json new.json [--fail-on-new]` compares two CycloneDX reports.
+- Reads JavaScript and TypeScript (`.js .jsx .mjs .cjs .ts .tsx .mts`) line by line: model keys, provider calls such
+  as `openai("gpt-4o")`, `process.env.X || "name"` defaults, Hugging Face loaders, and clear hosted names as
+  mentions. Declaration files, minified files and `*.test.*` / `*.spec.*` files are skipped.
+- Reads `model_type`, `base_model`, `pretrained_model` and `backbone` in settings files as mentions, and treats
+  JSON in a `config`, `configs` or `settings` folder as settings.
+- New risk `unsafe-load`: `torch.load` without `weights_only=True` and `numpy.load(allow_pickle=True)`.
+- New risk `unverified-download`: weight files downloaded with `wget`, `curl`, `load_state_dict_from_url` or
+  `urlretrieve` where nothing checks a hash.
+- The summary counts risks by table row, and says how many places they cover ("2 risks in 6 places").
+- Warns when code in languages it does not read (TypeScript, JavaScript, Java, C#, Go, Rust, ...) was left out, and
+  says so loudly when that is most of the code.
+- `--strict` and `--fail-on` now fail when no file was read at all, and print the reason for every exit code 1.
 - Reads `.env` files, TOML, JSON and Dockerfiles, only values under model keys. JSON that is not a settings file is
   referenced, not used. Lock files, `package.json`, minified JSON and JSON over 1 MB are skipped.
 - The model list now includes Ollama's library (`llama3`, `mistral`, `phi3`, `openhermes`, ...) with provider

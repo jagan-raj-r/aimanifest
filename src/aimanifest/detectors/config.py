@@ -9,7 +9,7 @@ import tomllib
 
 from ..core import known
 from .names import (CLEAR_KEY, FILE_SUFFIXES, HOSTED_ONLY_KEYS, MAX_NAME, PLACEHOLDERS, classify, hosted_provider,
-                    is_model_key, is_non_model, is_tokenizer_key, unfamiliar)
+                    is_model_key, is_non_model, is_tokenizer_key, plain_name, unfamiliar)
 from .text import scan_shell
 
 ENV_LINE = re.compile(r"""^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_.-]*)\s*=\s*(.*?)\s*$""")
@@ -23,6 +23,19 @@ def is_settings_name(filename: str) -> bool:
     """appsettings.json, config.json, testsettings.json: a file the project reads its settings from. Other
     JSON (a recorded response, a sample, a table) only mentions what it holds."""
     return any(word in filename.lower() for word in SETTINGS_WORDS)
+
+
+SETTINGS_FOLDERS = ("config", "configs", "conf", "settings", "setting")
+# keys of a settings file that name the pretrained model a setup is built on; the value is a mention, because
+# the same key in a Hugging Face config.json names an architecture rather than a model that is called
+BASE_KEYS = ("model_type", "base_model", "base_model_name", "pretrained_model", "pretrained_model_name",
+             "backbone", "backbone_name")
+
+
+def is_settings_path(path: str) -> bool:
+    """A settings file by its name, or by sitting in a folder called config, configs or settings."""
+    folders = [part.lower() for part in path.replace("\\", "/").split("/")[:-1]]
+    return is_settings_name(path.replace("\\", "/").rsplit("/", 1)[-1]) or any(f in SETTINGS_FOLDERS for f in folders)
 
 
 def _snake(key: str) -> str:
@@ -44,6 +57,9 @@ def _result(key: str, value) -> tuple[str, str, bool] | None:
     if name in HOSTED_ONLY_KEYS:
         result = classify(value)
         result = result if result and hosted_provider(result[1]) else None
+    elif name in BASE_KEYS:
+        result = classify(value) or known.match(value) or plain_name(value, strict=True)
+        return (*result, True) if result else None
     elif is_model_key(name):
         result = classify(value) or known.match(value) or (unfamiliar(value) if CLEAR_KEY.search(name) else None)
     else:

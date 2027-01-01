@@ -27,13 +27,25 @@ def _count(number: int, word: str) -> str:
     return f"{number} {word}{'' if number == 1 else 's'}"
 
 
+def risk_rows(findings: list[Finding]) -> list[list[Finding]]:
+    """Findings that differ only by place share a row. A finding with no model is a row per file."""
+    groups = {}
+    for f in findings:  # already ordered, most severe first
+        key = (f.severity, f.rule, f.model, f.note, f.evidence.file if f.model is None else None)
+        groups.setdefault(key, []).append(f)
+    return list(groups.values())
+
+
 def _summary(result: ScanResult) -> str:
     files = _count(result.files_scanned, "file")
     if result.files_total > result.files_scanned:
         files = f"{result.files_scanned} of {result.files_total} files"
-    risks = _count(len(result.findings), "risk")
-    levels = [f"{sum(1 for f in result.findings if f.severity == s)} {s}" for s in ("high", "medium")
-              if any(f.severity == s for f in result.findings)]
+    rows = risk_rows(result.findings)  # the same rows the risk table shows, so the two always agree
+    risks = _count(len(rows), "risk")
+    if len(result.findings) > len(rows):
+        risks += f" in {_count(len(result.findings), 'place')}"
+    levels = [f"{sum(1 for r in rows if r[0].severity == s)} {s}" for s in ("high", "medium")
+              if any(r[0].severity == s for r in rows)]
     text = (f"Scanned {files}. Found {_count(len(result.components), 'model')}, "
             f"{_count(len(result.weight_files), 'weight file')} and {risks}"
             + (f" ({', '.join(levels)})" if levels else "") + ".")
@@ -148,6 +160,21 @@ def _notes(result: ScanResult, verbose: bool) -> list[str]:
         notes += [f"  {clean(s)}" for s in shown]
         if len(result.skipped) > len(shown):
             notes.append(f"  ... and {len(result.skipped) - len(shown)} more (use -v)")
+    if result.suppressed:
+        notes.append("Risks left out on purpose: " + ", ".join(f"{n} by {reason}" for reason, n
+                                                              in result.suppressed.items()) + ".")
+    notes += [f"WARNING: {clean(note)}" for note in result.waiver_notes]
+    if result.files_scanned == 0 and not result.weight_files:
+        notes.append("WARNING: no file was read, so nothing was checked. Is this the right folder? "
+                     "(--strict or --fail-on makes this an error.)")
+    if result.unread_languages:
+        total = sum(result.unread_languages.values())
+        listed = ", ".join(f"{language} {count}" for language, count
+                           in sorted(result.unread_languages.items(), key=lambda item: -item[1]))
+        most = total > result.files_scanned
+        notes.append(("WARNING: most of the code here is in languages this version does not read. " if most else
+                      "Note: some code here is in languages this version does not read. ")
+                     + f"{_count(total, 'file')} were not scanned ({listed}), so models and risks in them are missing.")
     if result.ignored_folders:
         names = sorted({PurePosixPath(f).name for f in result.ignored_folders})
         notes.append(f"Folders skipped by name ({len(result.ignored_folders)}): {clean(', '.join(names))}.")
@@ -244,17 +271,8 @@ def _model_table(result: ScanResult, verbose: bool, width: int, boxes: bool, col
     return lines
 
 
-def _risk_rows(findings: list[Finding]) -> list[list[Finding]]:
-    """Findings that differ only by place share a row. A finding with no model is a row per file."""
-    groups = {}
-    for f in findings:  # already ordered, most severe first
-        key = (f.severity, f.rule, f.model, f.note, f.evidence.file if f.model is None else None)
-        groups.setdefault(key, []).append(f)
-    return list(groups.values())
-
-
 def _risk_table(findings: list[Finding], verbose: bool, width: int, boxes: bool, color: bool):
-    groups = _risk_rows(findings)
+    groups = risk_rows(findings)
     shown = groups if verbose else groups[:MAX_RISK_ROWS]
     titles = ["Severity", "Rule", "Model", "What to do", "Found in"]
 

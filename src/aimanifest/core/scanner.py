@@ -4,9 +4,9 @@ from pathlib import Path
 
 from ..checks import hosted
 from ..checks.rules import PICKLE_SUFFIXES, order
-from ..detectors import config, python, text
+from ..detectors import config, javascript, python, text
 from . import confidence, known
-from .files import (SOURCE_SUFFIXES, find_files, is_dockerfile, is_env_file, is_settings_file, is_weight_file,
+from .files import (JS_SUFFIXES, SOURCE_SUFFIXES, find_files, is_dockerfile, is_env_file, is_settings_file, is_weight_file,
                     read_text, readable)
 from .model import Component, Evidence, Finding, ScanResult, WeightFile
 from .notebook import read_notebook
@@ -47,7 +47,7 @@ def _merge_short_names(components: dict):
 
 def scan(root: Path, include_tests: bool = False, today: datetime.date | None = None) -> ScanResult:
     components: dict[tuple, Component] = {}
-    weights, unresolved, skipped, ignored = [], [], [], []
+    weights, unresolved, skipped, ignored, unread_languages = [], [], [], [], {}
     sources, parsed, trees, kept = [], set(), {}, 0
     findings = []
     modules = python.Modules()
@@ -82,7 +82,8 @@ def scan(root: Path, include_tests: bool = False, today: datetime.date | None = 
                         f"it reads {', '.join(sorted(SOURCE_SUFFIXES))} files and folders")
 
     # first pass: parse Python so that constants can be followed across files
-    for path, relative in find_files(root, include_tests, lambda name, reason: skipped.append(f"{name}: {reason}"), ignored):
+    for path, relative in find_files(root, include_tests, lambda name, reason: skipped.append(f"{name}: {reason}"), ignored,
+                                         unread_languages):
         name = readable(relative.as_posix())
         if is_weight_file(path):
             try:
@@ -138,11 +139,16 @@ def scan(root: Path, include_tests: bool = False, today: datetime.date | None = 
                         risk(name, (line, "unpinned-model", "medium", model, False))
                     for line in text.remote_code_lines(config.dockerfile_as_shell(source), "shell"):
                         risk(name, (line, "remote-code", "high", None, False))
+                    for line, _ in text.unverified_downloads(config.dockerfile_as_shell(source), path.name):
+                        risk(name, (line, "unverified-download", "medium", None, False))
                 elif suffix == ".toml":
                     found = config.scan_toml(source)
                 else:
-                    found = config.scan_json(source, config.is_settings_name(path.name))
+                    found = config.scan_json(source, config.is_settings_path(name))
                 for line, provider, model_id, rule in found:
+                    add(provider, model_id, Evidence(name, line, rule))
+            elif suffix in JS_SUFFIXES:
+                for line, provider, model_id, rule in javascript.scan_javascript(read_text(path)):
                     add(provider, model_id, Evidence(name, line, rule))
             elif suffix in (".yaml", ".yml", ".sh"):
                 source = read_text(path)
@@ -154,6 +160,8 @@ def scan(root: Path, include_tests: bool = False, today: datetime.date | None = 
                 if suffix == ".sh":
                     for line, model in text.unpinned_downloads(source):
                         risk(name, (line, "unpinned-model", "medium", model, False))
+                    for line, _ in text.unverified_downloads(source, path.name):
+                        risk(name, (line, "unverified-download", "medium", None, False))
         except Exception as error:  # hostile input can raise anything
             failed(name, error)
 
@@ -172,4 +180,5 @@ def scan(root: Path, include_tests: bool = False, today: datetime.date | None = 
     findings.sort(key=order)
     count = sum(1 for _, name in sources if name not in unread)  # files that were read
     return ScanResult(ordered, weights, unresolved, skipped, count, findings,
-                      hosted.list_note(ordered, today), ignored_folders=ignored, files_total=len(sources))
+                      hosted.list_note(ordered, today), ignored_folders=ignored, files_total=len(sources),
+                      unread_languages=unread_languages)

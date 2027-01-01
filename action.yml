@@ -1,0 +1,87 @@
+name: "AI Manifest"
+description: "Find the AI models your code uses, list them as an AI-BOM, and flag risks such as retired models and unsafe loading."
+branding:
+  icon: "search"
+  color: "blue"
+inputs:
+  path:
+    description: "Folder to scan."
+    default: "."
+  fail-on:
+    description: "Fail the job when a risk of this level or higher is found (medium or high). Empty: never fail on risks."
+    default: ""
+  baseline:
+    description: "A baseline file made with --write-baseline. Only risks that are not in it are reported."
+    default: ""
+  waivers:
+    description: "A waivers TOML file. Default: .aimanifest.toml in the scanned folder, if it exists."
+    default: ""
+  strict:
+    description: "Fail the job when a file could not be read, or when no file was read."
+    default: "false"
+  upload-sarif:
+    description: "Send the risks to GitHub code scanning (needs the security-events: write permission)."
+    default: "true"
+  version:
+    description: "A version of aimanifest to install, for example 0.2.0. Empty: the latest release."
+    default: ""
+outputs:
+  exit-code:
+    description: "The exit code of the scan: 0 ok, 1 a risk at the fail-on level (or --strict), 2 the tool could not run."
+    value: ${{ steps.scan.outputs.code }}
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - name: Install aimanifest
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        if [ -n "$VERSION" ]; then python -m pip install "aimanifest==$VERSION"; else python -m pip install aimanifest; fi
+    - name: Scan
+      id: scan
+      shell: bash
+      env:
+        SCAN_PATH: ${{ inputs.path }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        BASELINE: ${{ inputs.baseline }}
+        WAIVERS: ${{ inputs.waivers }}
+        STRICT: ${{ inputs.strict }}
+      run: |
+        args=()
+        [ -n "$FAIL_ON" ] && args+=(--fail-on "$FAIL_ON")
+        [ -n "$BASELINE" ] && args+=(--baseline "$BASELINE")
+        [ -n "$WAIVERS" ] && args+=(--waivers "$WAIVERS")
+        [ "$STRICT" = "true" ] && args+=(--strict)
+        code=0
+        aimanifest scan "$SCAN_PATH" "${args[@]}" --format sarif -o aimanifest.sarif || code=$?
+        if [ "$code" -ne 2 ]; then
+          aimanifest scan "$SCAN_PATH" "${args[@]}" --format cyclonedx -o aimanifest.cdx.json || true
+          aimanifest scan "$SCAN_PATH" "${args[@]}" --format markdown -o aimanifest.md || true
+          cat aimanifest.md >> "$GITHUB_STEP_SUMMARY" || true
+        fi
+        echo "code=$code" >> "$GITHUB_OUTPUT"
+    - name: Upload the AI-BOM
+      if: always() && hashFiles('aimanifest.cdx.json') != ''
+      uses: actions/upload-artifact@v4
+      with:
+        name: aimanifest
+        path: |
+          aimanifest.cdx.json
+          aimanifest.md
+          aimanifest.sarif
+    - name: Send risks to code scanning
+      if: always() && inputs.upload-sarif == 'true' && hashFiles('aimanifest.sarif') != ''
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: aimanifest.sarif
+        category: aimanifest
+    - name: Fail when the scan said so
+      if: steps.scan.outputs.code != '0'
+      shell: bash
+      env:
+        CODE: ${{ steps.scan.outputs.code }}
+      run: exit "$CODE"

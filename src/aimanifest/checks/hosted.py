@@ -13,6 +13,8 @@ from ..core.model import Component, Evidence, Finding
 SOON_DAYS = 30
 STALE_DAYS = 90
 FLOATING = ("-latest", ":latest")
+# a Bedrock cross-Region inference profile is the model's ID with a prefix: us.anthropic.claude-...
+BEDROCK_PREFIXES = ("us.", "eu.", "apac.", "au.", "jp.", "ca.", "global.", "us-gov.")
 # not a hosted API: a local runtime has no provider-side "latest" and no provider retirement dates
 NOT_HOSTED = {"hf-style", "unknown", "download", "ollama"}
 
@@ -75,9 +77,15 @@ def check(components: list[Component], today: datetime.date) -> list[Finding]:
     findings = []
     for component in components:
         found = []
-        entry = models.get(component.id.lower())
+        name = component.id.lower()
+        if component.provider == "aws-bedrock" and name.startswith(BEDROCK_PREFIXES):
+            name = name.split(".", 1)[1]
+        entry = models.get(name)
         if entry and entry.get("status") and entry["provider"] == component.provider:
-            found.append(_status(entry, models, today))
+            rule, severity, note = _status(entry, models, today)
+            if component.provider == "aws-bedrock":  # one date per model, though Bedrock sets dates per Region
+                note += " (the earliest Region's date)"
+            found.append((rule, severity, note))
         if component.provider not in NOT_HOSTED and component.id.lower().endswith(FLOATING):
             found.append(("floating-model", "medium", None))
         # a name that is only mentioned (a sample response, a tokenizer list) is not a request that can fail
@@ -93,7 +101,8 @@ def list_note(components: list[Component], today: datetime.date) -> str | None:
     if not any(c.provider in data["sources"]["retirements"] for c in components):
         return None
     checked = data["checked"]["retirements"]
-    note = f"Retirement dates cover the OpenAI, Anthropic and Google (Gemini API) lists as of {_day(checked)}."
+    bedrock = " and Amazon Bedrock's end-of-life list" if "aws-bedrock" in data["sources"]["retirements"] else ""
+    note = f"Retirement dates cover the OpenAI, Anthropic and Google (Gemini API) lists{bedrock} as of {_day(checked)}."
     if (today - datetime.date.fromisoformat(checked)).days > STALE_DAYS:
         note += " That is over 90 days old: update aimanifest."
     return note + "\nA model without a warning is not confirmed to be available: older ones can be missing from those pages."
