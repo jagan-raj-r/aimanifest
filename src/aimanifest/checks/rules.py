@@ -25,6 +25,12 @@ RULES = {
     "pickle-weights": (
         "pickle-based weight files can run code when loaded",
         "use safetensors where possible, and load only files from a source you trust"),
+    "unsafe-load": (
+        "this call can run code hidden in the file it loads (pickle), so a tampered file takes over the program",
+        "pass weights_only=True to torch.load (drop allow_pickle=True for numpy), or use safetensors"),
+    "unverified-download": (
+        "model weights are downloaded and the script never checks a hash, so a changed or swapped file is used as is",
+        "check a SHA-256 of the file after the download (or pin the source to a fixed revision)"),
     "noncommercial-license": (
         "the declared license restricts commercial use",
         "read the license, then get permission or choose another model if your use is commercial"),

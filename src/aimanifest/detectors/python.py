@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from ..core import known
 from .names import (API_URL, CLEAR_KEY, HOSTED_ONLY_KEYS, classify, hosted_provider, is_checkpoint_key, is_model_key, is_tokenizer_key,
                     plain_name, strong, unfamiliar)
-from .text import remote_code_lines, scan_shell, unpinned_downloads
+from .text import WEIGHTS, remote_code_lines, scan_shell, unpinned_downloads, unverified_downloads
 
 # calls whose first argument names a model
 LOADERS = {"from_pretrained", "SentenceTransformer", "CrossEncoder"}
@@ -255,6 +255,10 @@ class _Visitor(ast.NodeVisitor):
         self.scopes = []         # variable bindings, outermost first
         self.attributes = []     # self.x bindings of the enclosing classes
         self.imported = {} if imported is None else imported  # local module alias -> (file, constants)
+        self.torch = {"torch"}   # names that stand for torch, numpy or torch.hub in this file
+        self.numpy = {"numpy"}
+        self.loaders = set()     # names imported straight from torch: `from torch import load`
+        self.hashing = False     # the file imports hashlib, so a download may be checked there
         self._walked = {}        # id(function) -> its nodes, when a class has already walked them
 
     def nodes_of(self, function):
@@ -396,6 +400,13 @@ class _Visitor(ast.NodeVisitor):
         self.scopes.pop()
 
     def visit_ImportFrom(self, node):
+        base = (node.module or "").split(".")[0]
+        if not node.level and base == "hashlib":
+            self.hashing = True
+        if not node.level and (node.module or "") == "torch":
+            self.loaders.update(a.asname or a.name for a in node.names if a.name == "load")
+        if not node.level and (node.module or "") == "torch.hub":
+            pass
         if not node.level and (node.module or "").split(".")[0] in NO_REVISION_LIBRARIES:
             self.no_revision.update(a.asname or a.name for a in node.names)
         if self.modules is None or not self.scopes:
@@ -415,6 +426,12 @@ class _Visitor(ast.NodeVisitor):
 
     def visit_Import(self, node):
         for alias in node.names:
+            if alias.name == "hashlib":
+                self.hashing = True
+            if alias.name == "torch":
+                self.torch.add(alias.asname or alias.name)
+            if alias.name == "numpy":
+                self.numpy.add(alias.asname or alias.name)
             if alias.name.split(".")[0] in NO_REVISION_LIBRARIES:
                 self.no_revision.add(alias.asname or alias.name.split(".")[0])
         if self.modules is None:
@@ -429,7 +446,37 @@ class _Visitor(ast.NodeVisitor):
         self.generic_visit(node)
         self.attributes.pop()
 
+    def unsafe_load(self, node, func):
+        """torch.load and numpy.load with pickle, and downloads of weight files that nothing checks."""
+        dotted = isinstance(node.func, ast.Attribute)
+        root = _root_name(node.func)
+        keywords = {kw.arg: kw.value for kw in node.keywords}
+        if any(kw.arg is None for kw in node.keywords):
+            return  # **kwargs may carry the safe setting
+        line = node.lineno
+        if func == "load" and ((dotted and root in self.torch) or (not dotted and func in self.loaders)):
+            safe = keywords.get("weights_only")
+            if isinstance(safe, ast.Constant) and safe.value is False:
+                self.issues.add((line, "unsafe-load", "high", None, False))
+            elif safe is None:
+                self.issues.add((line, "unsafe-load", "medium", None, False))
+        elif func == "load" and dotted and root in self.numpy:
+            allow = keywords.get("allow_pickle")
+            if isinstance(allow, ast.Constant) and allow.value is True:
+                self.issues.add((line, "unsafe-load", "medium", None, False))
+        elif func == "load_state_dict_from_url":
+            check = keywords.get("check_hash")
+            if not (isinstance(check, ast.Constant) and check.value is True) and check is None:
+                self.issues.add((line, "unverified-download", "medium", None, False))
+        elif func in {"urlretrieve", "download"} and (root in {"urllib", "request", "wget", "urlretrieve"} or not dotted):
+            url = node.args[0] if node.args else keywords.get("url")
+            binding = self.lookup(url) if url is not None else None
+            values = [v for v, _, _ in binding.values] if binding else [x.value for x in _literals(url)] if url is not None else []
+            if any(v.split("?")[0].lower().endswith(WEIGHTS) for v in values if isinstance(v, str)):
+                self.issues.add((line, "unverified-download", "medium", None, False))
+
     def visit_Call(self, node):
+        self.unsafe_load(node, _name_of(node.func))
         if any(kw.arg == "repo_type" and _text(kw.value) in NOT_MODEL_REPOS for kw in node.keywords):
             self.generic_visit(node)
             return
@@ -669,6 +716,8 @@ def scan_tree(tree, modules=None, relative="", no_revision=None, carry=None, imp
     finally:
         sys.setrecursionlimit(limit)
     hits = sorted(visitor.found.values(), key=lambda h: (h.line, h.id))
+    if visitor.hashing:  # the file computes a hash somewhere; a download there may be checked
+        visitor.issues = {i for i in visitor.issues if i[1] != "unverified-download"}
     issues = sorted(visitor.issues, key=lambda i: (i[0], i[1], i[3] or ""))
     return hits, sorted(visitor.unresolved), issues
 
@@ -685,6 +734,8 @@ def scan_notebook(source: str, modules=None, relative=""):
                       for line in remote_code_lines("\n".join(lines), "shell"))
         issues.extend((cell, (line, "unpinned-model", "medium", model, False))
                       for line, model in unpinned_downloads("\n".join(lines)))
+        issues.extend((cell, (line, "unverified-download", "medium", None, False))
+                      for line, _ in unverified_downloads("\n".join(lines), relative))
 
     document = json.loads(source)
     cells = document.get("cells", []) if isinstance(document, dict) else None

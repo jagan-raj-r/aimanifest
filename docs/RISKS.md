@@ -9,6 +9,8 @@ For a short overview, see the [README](../README.md).
 | `remote-code` | high (medium when pinned to a commit) | `trust_remote_code` switched on in Python, notebooks, YAML or shell |
 | `unpinned-model` | medium | A Hugging Face loader call without `revision=<full commit SHA>`, or a shell `huggingface-cli download` / `hf download` without `--revision` |
 | `pickle-weights` | medium | Weight files in pickle-based formats |
+| `unsafe-load` | medium (high with `weights_only=False`) | `torch.load(...)` without `weights_only=True`, or `numpy.load(..., allow_pickle=True)`. A call with `**kwargs` is left alone. Plain `pickle.load` is not flagged: it is too common in code that has nothing to do with models |
+| `unverified-download` | medium | `wget` or `curl` of a weight file (or a model archive) in a shell script, notebook or Dockerfile that never checks a hash, and `load_state_dict_from_url` without `check_hash=True`, or `urlretrieve` of a weight URL, in a file that does not import `hashlib`. A hash check anywhere in the script clears every download in it |
 | `retired-model` | high | A hosted model the provider has shut down |
 | `deprecated-model` | medium (high within 30 days) | A hosted model with an announced retirement |
 | `redirected-model` | medium | A name the provider now answers with a different model |

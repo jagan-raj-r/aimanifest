@@ -139,6 +139,8 @@ def scan(root: Path, include_tests: bool = False, today: datetime.date | None = 
                         risk(name, (line, "unpinned-model", "medium", model, False))
                     for line in text.remote_code_lines(config.dockerfile_as_shell(source), "shell"):
                         risk(name, (line, "remote-code", "high", None, False))
+                    for line, _ in text.unverified_downloads(config.dockerfile_as_shell(source), path.name):
+                        risk(name, (line, "unverified-download", "medium", None, False))
                 elif suffix == ".toml":
                     found = config.scan_toml(source)
                 else:
@@ -155,6 +157,8 @@ def scan(root: Path, include_tests: bool = False, today: datetime.date | None = 
                 if suffix == ".sh":
                     for line, model in text.unpinned_downloads(source):
                         risk(name, (line, "unpinned-model", "medium", model, False))
+                    for line, _ in text.unverified_downloads(source, path.name):
+                        risk(name, (line, "unverified-download", "medium", None, False))
         except Exception as error:  # hostile input can raise anything
             failed(name, error)
 

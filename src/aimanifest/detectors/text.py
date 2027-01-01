@@ -99,6 +99,26 @@ def _from_url(url: str, context: str) -> str | None:
     return None
 
 
+CHECKSUM = re.compile(r"\b(?:sha(?:1|224|256|384|512)sum|shasum|md5sum|b2sum|cksum)\b|openssl\s+(?:dgst|sha|md5)"
+                      r"|certutil\b.*-hashfile|Get-FileHash|--checksum|--hash\b|\bverify\b", re.IGNORECASE)
+
+
+def unverified_downloads(source: str, filename: str = "") -> list[tuple[int, str]]:
+    """[(line, file)] for `wget`/`curl` of a weight file or model archive in a script that never checks a hash."""
+    if CHECKSUM.search(source):
+        return []  # somewhere in the script a hash is checked; do not guess which download it covers
+    found = []
+    for number, raw in enumerate(source.split("\n"), 1):
+        line = raw.strip()
+        if line.startswith(("#", "echo ")) or not DOWNLOAD.search(line):
+            continue
+        for url in URL.findall(line):
+            name = _from_url(url, f"{filename} {line}")
+            if name:
+                found.append((number, name))
+    return found
+
+
 def scan_shell(source: str, filename: str):
     """Return [(line, provider, id, rule)] for model downloads and obvious model settings."""
     found = []
