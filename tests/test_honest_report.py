@@ -38,13 +38,13 @@ class HonestReportTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             write(folder, "a.py", "x = 1\n")
             for n in range(3):
-                write(folder, f"src/app{n}.ts", "const model = 'gpt-4o'\n")
-            write(folder, "src/types.d.ts", "declare const x: number\n")
+                write(folder, f"src/app{n}.go", "package main\n")
+            write(folder, "src/types.go", "package main\n")
             result = scan(Path(folder))
             text = terminal.render(result)
-        self.assertEqual(result.unread_languages, {"TypeScript": 3})
+        self.assertEqual(result.unread_languages, {"Go": 4})
         self.assertIn("most of the code here is in languages this version does not read", text)
-        self.assertIn("TypeScript 3", text)
+        self.assertIn("Go 4", text)
 
     def test_an_empty_folder_fails_when_gating(self):
         with tempfile.TemporaryDirectory() as folder:

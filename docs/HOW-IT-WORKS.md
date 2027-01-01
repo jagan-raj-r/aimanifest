@@ -11,11 +11,12 @@ This page explains what the scanner reads, how it decides that a string is a mod
 | Shell scripts | Model downloads and obvious model settings |
 | `.env`, TOML, JSON | Only a value under a key that names a model (`LLM_MODEL`, `model`, `ModelId`, `deploymentName`), never the rest of the text. JSON counts as used only in settings files (`*settings*`, `*config*`); other JSON, such as a recorded response, is referenced. Lock files, `package.json`, `tsconfig`, minified JSON and JSON over 1 MB are skipped |
 | Dockerfiles | `ENV` and `ARG` settings, and `RUN` lines read like a shell script (downloads, `huggingface-cli download` without a revision) |
+| JavaScript, TypeScript | A light line-by-line read, no parsing: a model key (`model: "gpt-4o"`), a provider call (`openai("gpt-4o")`), `process.env.X \|\| "name"`, a Hugging Face `pipeline`/`from_pretrained`, and clear hosted names as mentions. Variables are not followed. Declaration, minified and `*.test.*` / `*.spec.*` files are skipped |
 | Weight files | Listed by name and size, never opened |
 
 Test files are skipped unless you pass `--include-tests`. The scanned code is parsed, never imported or run. Comments are not scanned. Notebook outputs are discarded while reading, so large notebooks are covered.
 
-**Not read yet:** `.env`, JSON and TOML files, Dockerfiles, JavaScript, TypeScript, Java, Go and other languages.
+**Not read yet:** Java, C#, Go, Rust and other languages. The report counts those files, so the gap is never silent.
 
 ## How names are found
 

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Reads JavaScript and TypeScript (`.js .jsx .mjs .cjs .ts .tsx .mts`) line by line: model keys, provider calls such
+  as `openai("gpt-4o")`, `process.env.X || "name"` defaults, Hugging Face loaders, and clear hosted names as
+  mentions. Declaration files, minified files and `*.test.*` / `*.spec.*` files are skipped.
 - Reads `model_type`, `base_model`, `pretrained_model` and `backbone` in settings files as mentions, and treats
   JSON in a `config`, `configs` or `settings` folder as settings.
 - New risk `unsafe-load`: `torch.load` without `weights_only=True` and `numpy.load(allow_pickle=True)`.

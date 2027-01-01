@@ -4,9 +4,9 @@ from pathlib import Path
 
 from ..checks import hosted
 from ..checks.rules import PICKLE_SUFFIXES, order
-from ..detectors import config, python, text
+from ..detectors import config, javascript, python, text
 from . import confidence, known
-from .files import (SOURCE_SUFFIXES, find_files, is_dockerfile, is_env_file, is_settings_file, is_weight_file,
+from .files import (JS_SUFFIXES, SOURCE_SUFFIXES, find_files, is_dockerfile, is_env_file, is_settings_file, is_weight_file,
                     read_text, readable)
 from .model import Component, Evidence, Finding, ScanResult, WeightFile
 from .notebook import read_notebook
@@ -146,6 +146,9 @@ def scan(root: Path, include_tests: bool = False, today: datetime.date | None = 
                 else:
                     found = config.scan_json(source, config.is_settings_path(name))
                 for line, provider, model_id, rule in found:
+                    add(provider, model_id, Evidence(name, line, rule))
+            elif suffix in JS_SUFFIXES:
+                for line, provider, model_id, rule in javascript.scan_javascript(read_text(path)):
                     add(provider, model_id, Evidence(name, line, rule))
             elif suffix in (".yaml", ".yml", ".sh"):
                 source = read_text(path)

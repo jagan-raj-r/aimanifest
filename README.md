@@ -116,7 +116,7 @@ A normal scan makes no network calls. Only `--online` does, and it sends model n
 ## Limits
 
 - Names decided at run time are counted but not identified.
-- Python, notebooks, YAML, shell scripts, `.env`, TOML, JSON and Dockerfiles are read. Not read yet: JavaScript, TypeScript, Java, C# and Go.
+- Python, notebooks, YAML, shell scripts, `.env`, TOML, JSON and Dockerfiles are read fully. JavaScript and TypeScript get a lighter line-by-line read (model keys, provider calls, environment defaults, loaders, clear model names); names built at run time are missed. Not read yet: Java, C#, Go and Rust. The report says how many files in those languages were left out.
 - Hosted open models, such as an open model served by Groq or Bedrock, get no license.
 - Provider names are inferred from naming; hosted names are not confirmed to exist.
 

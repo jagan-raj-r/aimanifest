@@ -4,7 +4,10 @@ import os
 import stat
 from pathlib import Path
 
-SOURCE_SUFFIXES = {".py", ".ipynb", ".yaml", ".yml", ".sh"}
+JS_SUFFIXES = {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts"}
+# declaration files, minified code and bundles hold no settings of the project
+JS_SKIP = (".d.ts", ".min.js", ".bundle.js", ".chunk.js")
+SOURCE_SUFFIXES = {".py", ".ipynb", ".yaml", ".yml", ".sh"} | JS_SUFFIXES
 # model weight files are listed by name and size only; they are never opened
 WEIGHT_SUFFIXES = {".safetensors", ".gguf", ".onnx", ".pt", ".pth", ".ckpt", ".nemo", ".tflite", ".mlmodel"}
 SKIP_DIRS = {".git", ".hg", ".svn", ".github", "node_modules", "__pycache__", ".venv", "venv",
@@ -13,12 +16,10 @@ SKIP_DIRS = {".git", ".hg", ".svn", ".github", "node_modules", "__pycache__", ".
 UNLISTED_DIRS = {".git", ".hg", ".svn", "__pycache__"}
 # code in these languages is not read yet; the report counts such files so that a blind spot is never silent
 UNREAD_LANGUAGES = {
-    ".js": "JavaScript", ".mjs": "JavaScript", ".cjs": "JavaScript", ".jsx": "JavaScript",
-    ".ts": "TypeScript", ".tsx": "TypeScript", ".mts": "TypeScript",
     ".java": "Java", ".kt": "Kotlin", ".cs": "C#", ".go": "Go", ".rs": "Rust", ".rb": "Ruby", ".php": "PHP",
     ".swift": "Swift", ".scala": "Scala", ".cpp": "C++", ".cc": "C++", ".c": "C", ".dart": "Dart",
 }
-TEST_DIRS = {"test", "tests"}
+TEST_DIRS = {"test", "tests", "__tests__"}
 MAX_BYTES = 5 * 1024 * 1024
 # JSON that is data or a lock file, not settings; large JSON files are nearly always data too
 NOT_SETTINGS = ("lock", ".min.", "tsconfig", "package.json")
@@ -31,7 +32,8 @@ MAX_PYTHON_BYTES = 2 * 1024 * 1024
 def is_test_file(relative: Path) -> bool:
     name = relative.name
     return (any(part.lower() in TEST_DIRS for part in relative.parts[:-1])
-            or name.startswith("test_") or name.endswith("_test.py") or name == "conftest.py")
+            or name.startswith("test_") or name.endswith("_test.py") or name == "conftest.py"
+            or ".test." in name or ".spec." in name)
 
 
 def is_env_file(name: str) -> bool:
@@ -103,8 +105,7 @@ def find_files(root: Path, include_tests: bool = False, note=None, ignored=None,
 
     def count_unread(path: Path, relative: Path):
         language = UNREAD_LANGUAGES.get(path.suffix.lower())
-        name = path.name.lower()
-        if language and not name.endswith((".d.ts", ".min.js")) and (include_tests or not is_test_file(relative)):
+        if language and (include_tests or not is_test_file(relative)):
             unread[language] = unread.get(language, 0) + 1
 
     def refused(error):  # os.walk could not list a folder
@@ -134,6 +135,8 @@ def find_files(root: Path, include_tests: bool = False, note=None, ignored=None,
             relative = path.relative_to(root)
             if not (path.suffix.lower() in SOURCE_SUFFIXES or is_weight_file(path) or is_settings_file(path)):
                 count_unread(path, relative)
+                continue
+            if path.suffix.lower() in JS_SUFFIXES and name.lower().endswith(JS_SKIP):
                 continue
             if not include_tests and is_test_file(relative):
                 continue
