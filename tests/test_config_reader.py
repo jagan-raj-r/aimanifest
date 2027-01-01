@@ -86,3 +86,18 @@ class ScanFilesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BaseModelKeyTest(unittest.TestCase):
+    def test_model_type_names_a_base_model_as_a_mention(self):
+        source = '{"model": {"model_type": "bert-base-uncased", "head": "linear"}}'
+        self.assertEqual(config.scan_json(source, settings=True),
+                         [(1, "unknown", "bert-base-uncased", "json.key.reference")])
+
+    def test_an_architecture_word_is_not_a_model(self):
+        self.assertEqual(config.scan_json('{"model_type": "bert", "base_model": "default-style"}'), [])
+
+    def test_a_file_in_a_configs_folder_counts_as_settings(self):
+        self.assertTrue(config.is_settings_path("configs/run_one.json"))
+        self.assertTrue(config.is_settings_path("app/Config/run_one.json"))
+        self.assertFalse(config.is_settings_path("data/sample_response.json"))

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reads `model_type`, `base_model`, `pretrained_model` and `backbone` in settings files as mentions, and treats
+  JSON in a `config`, `configs` or `settings` folder as settings.
 - New risk `unsafe-load`: `torch.load` without `weights_only=True` and `numpy.load(allow_pickle=True)`.
 - New risk `unverified-download`: weight files downloaded with `wget`, `curl`, `load_state_dict_from_url` or
   `urlretrieve` where nothing checks a hash.

@@ -144,7 +144,7 @@ def scan(root: Path, include_tests: bool = False, today: datetime.date | None = 
                 elif suffix == ".toml":
                     found = config.scan_toml(source)
                 else:
-                    found = config.scan_json(source, config.is_settings_name(path.name))
+                    found = config.scan_json(source, config.is_settings_path(name))
                 for line, provider, model_id, rule in found:
                     add(provider, model_id, Evidence(name, line, rule))
             elif suffix in (".yaml", ".yml", ".sh"):
