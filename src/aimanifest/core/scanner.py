@@ -47,7 +47,7 @@ def _merge_short_names(components: dict):
 
 def scan(root: Path, include_tests: bool = False, today: datetime.date | None = None) -> ScanResult:
     components: dict[tuple, Component] = {}
-    weights, unresolved, skipped, ignored = [], [], [], []
+    weights, unresolved, skipped, ignored, unread_languages = [], [], [], [], {}
     sources, parsed, trees, kept = [], set(), {}, 0
     findings = []
     modules = python.Modules()
@@ -82,7 +82,8 @@ def scan(root: Path, include_tests: bool = False, today: datetime.date | None = 
                         f"it reads {', '.join(sorted(SOURCE_SUFFIXES))} files and folders")
 
     # first pass: parse Python so that constants can be followed across files
-    for path, relative in find_files(root, include_tests, lambda name, reason: skipped.append(f"{name}: {reason}"), ignored):
+    for path, relative in find_files(root, include_tests, lambda name, reason: skipped.append(f"{name}: {reason}"), ignored,
+                                         unread_languages):
         name = readable(relative.as_posix())
         if is_weight_file(path):
             try:
@@ -172,4 +173,5 @@ def scan(root: Path, include_tests: bool = False, today: datetime.date | None = 
     findings.sort(key=order)
     count = sum(1 for _, name in sources if name not in unread)  # files that were read
     return ScanResult(ordered, weights, unresolved, skipped, count, findings,
-                      hosted.list_note(ordered, today), ignored_folders=ignored, files_total=len(sources))
+                      hosted.list_note(ordered, today), ignored_folders=ignored, files_total=len(sources),
+                      unread_languages=unread_languages)

@@ -96,11 +96,20 @@ def _run(argv) -> int:
     except (OSError, ScanError) as error:
         print(f"aimanifest: {error}", file=sys.stderr)
         return 2
+    gating = args.strict or args.fail_on
+    if gating and result.files_scanned == 0 and not result.weight_files:
+        print("aimanifest: failing: no file was read, so nothing was checked", file=sys.stderr)
+        return 1
     if args.strict and result.skipped:
+        print(f"aimanifest: failing (--strict): {_count(len(result.skipped), 'file')} or folder(s) were not fully read",
+              file=sys.stderr)
         return 1
     if args.fail_on:
         threshold = SEVERITIES.index(args.fail_on)
-        if any(SEVERITIES.index(f.severity) >= threshold for f in result.findings):
+        failing = [f for f in result.findings if SEVERITIES.index(f.severity) >= threshold]
+        if failing:
+            print(f"aimanifest: failing (--fail-on {args.fail_on}): {_count(len(failing), 'risk place')} "
+                  f"at {args.fail_on} or higher; see the RISKS list", file=sys.stderr)
             return 1
     return 0
 

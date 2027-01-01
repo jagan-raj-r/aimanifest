@@ -61,3 +61,4 @@ class ScanResult:
     hidden: int = 0                # models left out by --min-confidence
     ignored_folders: list[str] = field(default_factory=list)  # skipped by name, e.g. node_modules
     files_total: int = 0           # files that were looked at, read or not; 0 when not known
+    unread_languages: dict[str, int] = field(default_factory=dict)  # files in languages not read yet, by language

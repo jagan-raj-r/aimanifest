@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The summary counts risks by table row, and says how many places they cover ("2 risks in 6 places").
+- Warns when code in languages it does not read (TypeScript, JavaScript, Java, C#, Go, Rust, ...) was left out, and
+  says so loudly when that is most of the code.
+- `--strict` and `--fail-on` now fail when no file was read at all, and print the reason for every exit code 1.
 - Reads `.env` files, TOML, JSON and Dockerfiles, only values under model keys. JSON that is not a settings file is
   referenced, not used. Lock files, `package.json`, minified JSON and JSON over 1 MB are skipped.
 - The model list now includes Ollama's library (`llama3`, `mistral`, `phi3`, `openhermes`, ...) with provider
