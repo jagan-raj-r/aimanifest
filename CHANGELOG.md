@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Amazon Bedrock end-of-life dates (65 model IDs) from AWS's own list, also for IDs with a Region prefix (`us.`, `eu.`).
+  The earliest Region's date is used and the warning says so. `update_retirements.py --only bedrock` refreshes one provider.
 - New output formats: `--format sarif` (GitHub code scanning), `json` (for scripts) and `markdown` (a shareable report
   with the risks, what was not read, and where an AI inventory can help as evidence for the EU AI Act, NIST AI RMF,
   SOC 2 and ISO/IEC 42001).

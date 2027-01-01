@@ -2,6 +2,8 @@
 names of the same file are left as they are (see update_models.py).
 
 Usage: python tools/update_retirements.py            download the pages now
+       python tools/update_retirements.py --only bedrock
+                                                     refresh one provider and keep the others as they are
        python tools/update_retirements.py DIR DATE   read openai.md, anthropic.md, google.md and
                                                      google-changelog.md from DIR, saved on DATE
 
@@ -24,8 +26,13 @@ SOURCES = {
     "google": "https://ai.google.dev/gemini-api/docs/deprecations.md.txt",
     # older shutdowns that are no longer on the deprecations page
     "google-changelog": "https://ai.google.dev/gemini-api/docs/changelog.md.txt",
+    # an HTML page, not Markdown; the models with an announced end-of-life (EOL) date, by model ID
+    "bedrock": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-lifecycle-legacy.html",
 }
-MINIMUM = {"openai": 80, "anthropic": 15, "google": 40}
+MINIMUM = {"openai": 80, "anthropic": 15, "google": 40, "bedrock": 20}
+# provider names as the data file and the detectors use them
+PROVIDER = {"bedrock": "aws-bedrock"}
+BEDROCK_ID = re.compile(r"[a-z0-9][a-z0-9.-]*\.[a-z0-9][a-z0-9._-]*(?::\d+)?")
 NAME = re.compile(r"`([a-z][a-z0-9.-]*[a-z0-9])`")
 DATE = re.compile(r"\b([A-Z][a-z]{2,8})\.? (\d{1,2}), (\d{4})\b")
 ROUTED = re.compile(r"rout(?:e|es|ing)\b[^`]*?\bto\s+`([^`]+)`")
@@ -154,6 +161,31 @@ def google(text):
     return models
 
 
+def bedrock(text):
+    """Amazon Bedrock model IDs with an EOL date. A model's EOL date differs by Region, and the data file holds one
+    date per model, so the earliest is kept: the model can stop working from that day in some Region."""
+    parser = _HtmlTables()
+    parser.feed(text)
+    models = {}
+    for rows in parser.tables:
+        header = rows[0] if rows else []
+        if "Model ID" not in header or "EOL date" not in header:
+            continue
+        where, when = header.index("Model ID"), header.index("EOL date")
+        current = None
+        for cells in rows[1:]:
+            if len(cells) == len(header):  # a full row: provider, name, ID, Regions, dates
+                current = cells[where] if BEDROCK_ID.fullmatch(cells[where]) else None
+                eol = date_in(cells[when])
+            else:  # a further Region of the same model: the first three cells were merged into the row above
+                eol = date_in(cells[when - where - 1]) if len(cells) > when - where - 1 else None
+            if current and eol:
+                found = models.get(current.lower())
+                if not found or eol < found["shutdown"]:
+                    models[current.lower()] = entry(eol)
+    return models
+
+
 def google_changelog(text):
     """Models the release notes list as already shut down. Only names written in such a list count."""
     models = {}
@@ -174,16 +206,28 @@ def google_changelog(text):
 
 
 def main():
-    if len(sys.argv) == 3:
-        folder, checked = pathlib.Path(sys.argv[1]), sys.argv[2]
-        pages = {name: (folder / f"{name}.md").read_text(encoding="utf-8") for name in SOURCES}
+    only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None
+    wanted = {name: url for name, url in SOURCES.items()
+              if not only or name == only or (only == "google" and name == "google-changelog")}
+    arguments = [a for a in sys.argv[1:] if not a.startswith("--") and a != only]
+    if len(arguments) == 2:
+        folder, checked = pathlib.Path(arguments[0]), arguments[1]
+        pages = {name: (folder / f"{name}.md").read_text(encoding="utf-8") for name in wanted}
     else:
         checked = datetime.date.today().isoformat()
         pages = {}
-        for name, url in SOURCES.items():
+        for name, url in wanted.items():
             pages[name] = fetch_page(url, 60)
+    previous = modeldata.load()
     providers = {}
-    for name, parse in (("openai", openai), ("anthropic", anthropic), ("google", google)):
+    if only:  # the other providers stay exactly as they are in the file
+        for provider, entries in modeldata.lifecycle_of(previous).items():
+            if PROVIDER.get(only, only) != provider:
+                providers[provider] = {"sources": previous["sources"]["retirements"][provider], "models": entries}
+        checked = previous["checked"]["retirements"]  # one date for the file: a partial refresh does not move it
+    for name, parse in (("openai", openai), ("anthropic", anthropic), ("google", google), ("bedrock", bedrock)):
+        if name not in pages:
+            continue
         models = parse(pages[name])
         if len(models) < MINIMUM[name]:
             sys.exit(f"{name}: only {len(models)} models found; the page layout may have changed")
@@ -196,9 +240,8 @@ def main():
             print(f"google-changelog: {len(added)} more: {', '.join(sorted(added))}")
             models.update(added)
             sources.append(SOURCES["google-changelog"])
-        providers[name] = {"sources": sources, "models": dict(sorted(models.items()))}
+        providers[PROVIDER.get(name, name)] = {"sources": sources, "models": dict(sorted(models.items()))}
         print(f"{name}: {len(models)} models")
-    previous = modeldata.load()
     document = modeldata.combine(modeldata.names_of(previous),
                                  {name: found["models"] for name, found in providers.items()},
                                  {**previous["sources"], "retirements": {n: f["sources"] for n, f in providers.items()}},
