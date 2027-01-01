@@ -30,6 +30,9 @@ aimanifest scan path/to/project --fail-on high              # exit code 1 in CI
 aimanifest scan path/to/project --min-confidence high       # leave out names that are only mentioned
 aimanifest scan path/to/project --strict                    # exit code 1 if a file could not be read
 aimanifest scan path/to/project --plain                     # a simple list instead of tables
+aimanifest scan path/to/project --write-baseline base.json  # accept today's risks ...
+aimanifest scan path/to/project --baseline base.json --fail-on high   # ... and fail only on new ones
+aimanifest diff old.json new.json --fail-on-new             # what changed between two CycloneDX reports
 ```
 
 Example (from a small sample project, in a window 120 characters wide):
@@ -65,6 +68,8 @@ RISKS
 On a terminal you get boxed, colored tables. Piped or saved with `-o`, they are plain ASCII without color (`NO_COLOR` also turns color off), and `--plain` gives a simple list. `-v` adds every location and explains the columns. In a narrow window, columns are shortened or hidden, and the report says so.
 
 In Windows PowerShell, save with `-o file` and not `>`: PowerShell 5 writes `>` files as UTF-16. `--online` keeps Hugging Face answers in a cache for 7 days (1 day for names not found; `AIMANIFEST_CACHE_DIR` moves it), and the report says how many names were sent.
+
+**Accepting a risk.** Three ways, all counted in the report so nothing is hidden: a comment `# aimanifest: ignore` (or `ignore[rule-name]`) on the line of the risk or the line above it; a baseline file of the risks you have today (`--write-baseline`, then `--baseline`); and a `.aimanifest.toml` file in the scanned folder (or `--waivers FILE`) with `[[waiver]]` entries, each needing a `rule` and a `reason`, and optionally a `model`, a `file` pattern and an `expires` date. A waiver stops applying on its expiry date, and the report names it.
 
 The exit code is 0 on success and 1 when a risk at or above `--fail-on` is found. A crash never uses 1, so a CI job can tell it from a finding. All codes are in [Safety](https://github.com/jagan-raj-r/aimanifest/blob/main/docs/SAFETY.md).
 

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Accept risks on purpose: `# aimanifest: ignore[rule]` comments, `--write-baseline` / `--baseline`, and waivers in
+  `.aimanifest.toml` (rule, reason, optional model, file pattern and expiry). Suppressed risks are counted in the report.
+- New command `aimanifest diff old.json new.json [--fail-on-new]` compares two CycloneDX reports.
 - Reads JavaScript and TypeScript (`.js .jsx .mjs .cjs .ts .tsx .mts`) line by line: model keys, provider calls such
   as `openai("gpt-4o")`, `process.env.X || "name"` defaults, Hugging Face loaders, and clear hosted names as
   mentions. Declaration files, minified files and `*.test.*` / `*.spec.*` files are skipped.

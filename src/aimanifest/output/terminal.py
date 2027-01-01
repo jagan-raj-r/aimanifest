@@ -160,6 +160,10 @@ def _notes(result: ScanResult, verbose: bool) -> list[str]:
         notes += [f"  {clean(s)}" for s in shown]
         if len(result.skipped) > len(shown):
             notes.append(f"  ... and {len(result.skipped) - len(shown)} more (use -v)")
+    if result.suppressed:
+        notes.append("Risks left out on purpose: " + ", ".join(f"{n} by {reason}" for reason, n
+                                                              in result.suppressed.items()) + ".")
+    notes += [f"WARNING: {clean(note)}" for note in result.waiver_notes]
     if result.files_scanned == 0 and not result.weight_files:
         notes.append("WARNING: no file was read, so nothing was checked. Is this the right folder? "
                      "(--strict or --fail-on makes this an error.)")
