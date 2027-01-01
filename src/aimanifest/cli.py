@@ -12,10 +12,10 @@ from pathlib import Path
 from . import __version__
 from .checks import suppress
 from .checks.rules import SEVERITIES
-from .core import confidence
+from .core import confidence, project
 from .core.scanner import ScanError, scan
 from .enrich import huggingface
-from .output import cyclonedx, diff, table, terminal
+from .output import cyclonedx, diff, jsonout, markdown, sarif, table, terminal
 
 KEY = """columns in the report:
   Listed       official = named in the provider's own SDK or docs; community = named by models.dev or LiteLLM
@@ -52,7 +52,9 @@ def _run(argv) -> int:
                                   formatter_class=argparse.RawDescriptionHelpFormatter)
     command.add_argument("path", nargs="?", default=".",
                          help="folder to scan, or one source file (default: the current folder)")
-    command.add_argument("--format", choices=["table", "cyclonedx"], default="table")
+    command.add_argument("--format", choices=["table", "cyclonedx", "json", "sarif", "markdown"], default="table",
+                         help="table (default) for people; cyclonedx for AI-BOM tools; sarif for GitHub code scanning; "
+                              "json for scripts; markdown for a report to share")
     command.add_argument("--plain", action="store_true",
                          help="with --format table: the simple list layout, without tables or color")
     command.add_argument("-o", "--output", help="write the result to a file (UTF-8, tables in plain ASCII)")
@@ -110,7 +112,13 @@ def _run(argv) -> int:
         if args.online:
             huggingface.enrich(result)
         if args.format == "cyclonedx":
-            text = cyclonedx.render(result)
+            text = cyclonedx.render(result, root)
+        elif args.format == "json":
+            text = jsonout.render(result)
+        elif args.format == "sarif":
+            text = sarif.render(result)
+        elif args.format == "markdown":
+            text = markdown.render(result, f"AI Manifest report: {project.name(root)}")
         else:
             width, boxes, color = table.screen(sys.stdout if not args.output else None)
             text = terminal.render(result, args.verbose, plain=args.plain, width=width, boxes=boxes, color=color)

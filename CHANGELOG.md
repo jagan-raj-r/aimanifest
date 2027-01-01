@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- New output formats: `--format sarif` (GitHub code scanning), `json` (for scripts) and `markdown` (a shareable report
+  with the risks, what was not read, and where an AI inventory can help as evidence for the EU AI Act, NIST AI RMF,
+  SOC 2 and ISO/IEC 42001).
+- CycloneDX: risks are now also written as `vulnerabilities` (rule as id, severity, advice, the component or project
+  affected), the report names the scanned project and its git commit, lists dependencies, and gives Hugging Face models a
+  `pkg:huggingface` purl.
+- A GitHub Action (`action.yml`) and a CI guide (`docs/CI.md`).
 - Accept risks on purpose: `# aimanifest: ignore[rule]` comments, `--write-baseline` / `--baseline`, and waivers in
   `.aimanifest.toml` (rule, reason, optional model, file pattern and expiry). Suppressed risks are counted in the report.
 - New command `aimanifest diff old.json new.json [--fail-on-new]` compares two CycloneDX reports.
